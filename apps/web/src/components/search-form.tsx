@@ -1,5 +1,6 @@
 import { Search } from 'lucide-react';
 import { useNavigate } from 'react-router';
+import { searches } from '../lib/library.ts';
 
 export function SearchForm({ defaultValue = '', large, autoFocus }: { defaultValue?: string; large?: boolean; autoFocus?: boolean }) {
   const navigate = useNavigate();
@@ -10,7 +11,9 @@ export function SearchForm({ defaultValue = '', large, autoFocus }: { defaultVal
       onSubmit={(e) => {
         e.preventDefault();
         const q = String(new FormData(e.currentTarget).get('q')).trim();
-        if (q) void navigate(`/cari?${new URLSearchParams({ q })}`);
+        if (!q) return;
+        searches.add(q);
+        void navigate(`/cari?${new URLSearchParams({ q })}`);
       }}
     >
       <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted" aria-hidden />

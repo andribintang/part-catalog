@@ -3,13 +3,16 @@ import { BookOpen, ChevronRight, Download, SearchX, Tag, TriangleAlert } from 'l
 import { Link, useParams } from 'react-router';
 import { CopyButton } from '../../components/copy-button.tsx';
 import { PartPhoto } from '../../components/part-photo.tsx';
+import { SaveButton } from '../../components/save-button.tsx';
 import { buttonClass } from '../../components/ui/button.tsx';
 import { SelectField, TextField } from '../../components/ui/field.tsx';
 import { Pagination } from '../../components/ui/pagination.tsx';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
 import { ApiError } from '../../lib/api.ts';
 import { formatDate, formatPeriod, formatRupiah } from '../../lib/format.ts';
+import type { LibraryItem } from '../../lib/library.ts';
 import { useFilters } from '../../lib/use-filters.ts';
+import { useRecent } from '../../lib/use-recent.ts';
 import { useTitle } from '../../lib/use-title.ts';
 import { NotFoundPage } from './pages.tsx';
 import { usePart, usePartCategories, usePriceInfo, usePrices } from './queries.ts';
@@ -31,6 +34,8 @@ export const PartRow = ({ part, note }: { part: PartSummary; note?: string | und
     <ChevronRight className="hidden size-5 shrink-0 text-zinc-400 sm:block" aria-hidden />
   </Link>
 );
+
+const partItem = (p: PartSummary): LibraryItem => ({ kind: 'part', url: partUrl(p.partNumber), title: p.name, detail: p.partNumber });
 
 export function PricesPage() {
   useTitle('Daftar harga');
@@ -109,6 +114,8 @@ export function PartPage() {
   const { partNumber = '' } = useParams();
   const { data: p, error, refetch } = usePart(partNumber);
   useTitle(p ? `${p.partNumber} ${p.name}` : undefined);
+  const item = p && partItem(p);
+  useRecent(item);
   if (error && !p) {
     if (error instanceof ApiError && error.status === 404) return <NotFoundPage />;
     return <ErrorState error={error} onRetry={() => void refetch()} />;
@@ -125,6 +132,7 @@ export function PartPage() {
             <CopyButton text={p.partNumber} label="Salin Part Number" />
           </p>
           {p.category && <p className="text-muted">{p.category.name}</p>}
+          <SaveButton item={item!} className="mt-3" />
           <div className="mt-4 rounded-2xl border border-line bg-white p-5">
             <p className="text-sm text-muted">Harga Eceran Tertinggi (HET)</p>
             {p.het === null ? (

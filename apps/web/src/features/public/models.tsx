@@ -8,8 +8,11 @@ import { Pagination } from '../../components/ui/pagination.tsx';
 import { Badge, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui/surface.tsx';
 import { ApiError } from '../../lib/api.ts';
 import { formatCc, formatYears } from '../../lib/format.ts';
+import type { LibraryItem } from '../../lib/library.ts';
+import { useRecent } from '../../lib/use-recent.ts';
 import { useTitle } from '../../lib/use-title.ts';
 import { CatalogList } from './catalogs.tsx';
+import { SaveButton } from '../../components/save-button.tsx';
 import { NotFoundPage } from './pages.tsx';
 import { useModel, useModels } from './queries.ts';
 
@@ -124,6 +127,8 @@ export function ModelPage() {
   const { model: slug = '' } = useParams();
   const { data: m, error, refetch } = useModel(slug);
   useTitle(m?.name);
+  const item: LibraryItem | undefined = m && { kind: 'model', url: `/motor/${m.slug}`, title: m.name, detail: m.category.name };
+  useRecent(item);
   if (error && !m) {
     if (error instanceof ApiError && error.status === 404) return <NotFoundPage />;
     return <ErrorState error={error} onRetry={() => void refetch()} />;
@@ -143,6 +148,7 @@ export function ModelPage() {
         <MotorPhoto photo={m.photo} name={m.name} size="large" className="aspect-4/3 w-full rounded-2xl border border-line bg-white" />
         <div>
           <h1 className="text-3xl font-bold tracking-tight break-words">{m.name}</h1>
+          <SaveButton item={item!} className="mt-4" />
           {specs.length > 0 && (
             <dl className="mt-5 divide-y divide-line border-y border-line">
               {specs.map(([label, value]) => (

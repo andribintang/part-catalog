@@ -10,6 +10,6 @@ PWA katalog spare part dan Harga Eceran Tertinggi (HET) sepeda motor Honda di In
 | 1 Planning | Selesai |
 | 2 Foundation | Selesai, kecuali 2e (uji viewer) yang menunggu PDF katalog asli |
 | 3 Core features | Selesai: master model, katalog PDF, viewer, daftar harga, pencarian global. Belum diuji dengan PDF dan file harga asli |
-| 4 Advanced features | 4a Bagikan JPG selesai |
+| 4 Advanced features | 4a Bagikan JPG dan 4b Favorit, terakhir dilihat, riwayat pencarian selesai; berikutnya 4c Offline |
 
 PDF katalog, file harga, dan kredensial tidak boleh dimasukkan ke repo ini.

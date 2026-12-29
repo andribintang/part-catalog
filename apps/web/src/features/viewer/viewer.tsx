@@ -3,10 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronLeft, ChevronUp, Download, Expand, ImageDown, LayoutGrid, Link2, type LucideIcon, Maximize, MoveHorizontal, Search, Shrink, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { SaveButton } from '../../components/save-button.tsx';
 import { ErrorState, Skeleton } from '../../components/ui/surface.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { formatNumber } from '../../lib/format.ts';
+import type { LibraryItem } from '../../lib/library.ts';
+import { useRecent } from '../../lib/use-recent.ts';
 import { useTitle } from '../../lib/use-title.ts';
+import { catalogItem } from '../public/catalogs.tsx';
 import { useCatalog } from '../public/queries.ts';
 import { SearchPanel, ThumbnailPanel } from './panels.tsx';
 import { type Engine, MAX_SCALE, MIN_SCALE, openPdf } from './pdf-engine.ts';
@@ -50,7 +54,7 @@ async function searchInPdf(engine: Engine | null, q: string): Promise<PageHit[]>
   return hits;
 }
 
-function Viewer({ doc, slug, backTo, initialPage, onPage }: { doc: ViewerDocument; slug: string; backTo: string; initialPage: number; onPage: (page: number) => void }) {
+function Viewer({ doc, item, slug, backTo, initialPage, onPage }: { doc: ViewerDocument; item?: LibraryItem; slug: string; backTo: string; initialPage: number; onPage: (page: number) => void }) {
   const root = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<Engine | null>(null);
@@ -125,6 +129,8 @@ function Viewer({ doc, slug, backTo, initialPage, onPage }: { doc: ViewerDocumen
         <h1 className="min-w-0 flex-1 truncate text-sm font-semibold md:text-base">{doc.title}</h1>
         <ToolButton icon={Search} label="Cari di katalog" pressed={panel === 'search'} onClick={() => togglePanel('search')} />
         <ToolButton icon={Link2} label="Bagikan tautan" onClick={() => void shareLink()} />
+        {/* Di HP judul sudah sempit; katalog disimpan dari daftarnya. */}
+        {item && <SaveButton compact item={item} className="hidden md:grid" />}
         {doc.downloadUrl && (
           <a href={doc.downloadUrl} aria-label="Unduh PDF" title="Unduh PDF" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-canvas">
             <Download className="size-5" aria-hidden />
@@ -208,9 +214,11 @@ export function CatalogReaderPage() {
   const { slug = '' } = useParams();
   const { data, error, refetch } = useCatalog(slug);
   const [initialPage, setUrlPage] = usePageInUrl();
+  const item = data && catalogItem(data);
+  useRecent(item);
   if (error && !data) return <Failed error={error} onRetry={() => void refetch()} />;
   if (!data) return <Loading />;
-  return <Viewer key={data.document.fileUrl} doc={data.document} slug={data.slug} backTo={`/motor/${data.model.slug}`} initialPage={initialPage} onPage={setUrlPage} />;
+  return <Viewer key={data.document.fileUrl} item={item} doc={data.document} slug={data.slug} backTo={`/motor/${data.model.slug}`} initialPage={initialPage} onPage={setUrlPage} />;
 }
 
 export function PreviewPage() {

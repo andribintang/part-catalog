@@ -1,12 +1,13 @@
 import type { PartHit } from '@pkh/shared';
-import { BookOpen, Bookmark, SearchX, Tag, TriangleAlert } from 'lucide-react';
+import { BookOpen, History, SearchX, Tag, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { SearchForm } from '../../components/search-form.tsx';
-import { buttonClass } from '../../components/ui/button.tsx';
+import { Button, buttonClass } from '../../components/ui/button.tsx';
 import { Pagination } from '../../components/ui/pagination.tsx';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
 import { formatDate, formatNumber } from '../../lib/format.ts';
+import { searches } from '../../lib/library.ts';
 import { useTitle } from '../../lib/use-title.ts';
 import { CatalogList } from './catalogs.tsx';
 import { CategoryGrid } from './categories.tsx';
@@ -160,6 +161,28 @@ function SearchResults({ q }: { q: string }) {
   );
 }
 
+function SearchHistory() {
+  const items = searches.use();
+  if (!items.length) return null;
+  return (
+    <section className="max-w-2xl">
+      <div className="mb-2 flex items-center justify-between gap-4">
+        <h2 className="text-lg font-bold">Pencarian terakhir</h2>
+        <Button variant="ghost" onClick={searches.clear}>Hapus semua</Button>
+      </div>
+      <ul>
+        {items.map((q) => (
+          <li key={q}>
+            <Link to={`/cari?${new URLSearchParams({ q })}`} className="flex min-h-12 items-center gap-3 rounded-xl px-2 hover:bg-black/5">
+              <History className="size-5 shrink-0 text-muted" aria-hidden /> <span className="min-w-0 break-words">{q}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function SearchPage() {
   const [params] = useSearchParams();
   const q = params.get('q')?.trim().slice(0, 100) ?? '';
@@ -170,19 +193,7 @@ export function SearchPage() {
       <div className="mb-6 max-w-2xl">
         <SearchForm large defaultValue={q} autoFocus={!q} />
       </div>
-      {q && <SearchResults key={q} q={q} />}
-    </>
-  );
-}
-
-export function SavedPage() {
-  useTitle('Tersimpan');
-  return (
-    <>
-      <PageHeader title="Tersimpan" description="Katalog yang Anda simpan di perangkat ini." />
-      <EmptyState icon={Bookmark} title="Belum ada yang disimpan" action={<BrowseLink />}>
-        Katalog yang Anda simpan akan muncul di sini.
-      </EmptyState>
+      {q ? <SearchResults key={q} q={q} /> : <SearchHistory />}
     </>
   );
 }
