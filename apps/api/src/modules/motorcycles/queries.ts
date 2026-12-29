@@ -115,6 +115,9 @@ export function listPublicModels(query: z.infer<typeof publicModelQuerySchema>) 
   );
 }
 
+export const findPublicModels = async (ids: number[]) =>
+  (await select<ModelRow>(`SELECT ${columns(true)} ${FROM} WHERE m.id IN (:ids) AND m.is_active AND c.is_active ORDER BY m.name, m.id`, { ids })).map(present);
+
 const presentVariant = (v: MotorcycleVariant): Variant => ({
   id: v.id,
   name: v.name,

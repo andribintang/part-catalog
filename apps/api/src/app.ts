@@ -21,6 +21,7 @@ import { overviewRoutes } from './modules/overview/routes.ts';
 import { partAdminRoutes, partPublicRoutes } from './modules/parts/routes.ts';
 import { priceAdminRoutes, pricePublicRoutes } from './modules/prices/routes.ts';
 import { publicRoutes } from './modules/public/routes.ts';
+import { searchRoutes } from './modules/search/routes.ts';
 import { userRoutes } from './modules/users/routes.ts';
 
 const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -88,6 +89,7 @@ export function createApp() {
     .use(catalogPublicRoutes)
     .use(partPublicRoutes)
     .use(pricePublicRoutes)
+    .use(searchRoutes)
     .use(['/auth', '/admin'], (_req, res, next) => {
       res.set('Cache-Control', 'no-store');
       next();

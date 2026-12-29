@@ -5,6 +5,7 @@ import { sequelize } from '../database/connection.ts';
 export interface JobPayloads {
   'catalog.process': { versionId: number };
   'catalog.ocr': { versionId: number };
+  'catalog.match': { versionId: number | null };
   'import.validate': { batchId: number };
   'import.commit': { batchId: number; replace: boolean };
 }
@@ -18,6 +19,14 @@ export const enqueue = <T extends JobType>(type: T, payload: JobPayloads[T], tra
     replacements: [type, JSON.stringify(payload)],
     transaction: transaction ?? null,
   });
+
+/** Part bertambah atau nomornya berubah: periksa ulang semua katalog, cukup sekali walau diminta berkali-kali. */
+export const rematchAllCatalogs = (transaction: Transaction) =>
+  sequelize.query(
+    `INSERT INTO jobs (type, payload_json) SELECT 'catalog.match', '{"versionId":null}' FROM DUAL WHERE NOT EXISTS (
+       SELECT 1 FROM jobs WHERE type = 'catalog.match' AND status = 'queued' AND JSON_TYPE(payload_json->'$.versionId') = 'NULL')`,
+    { transaction },
+  );
 
 interface JobRow {
   id: number;

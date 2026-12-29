@@ -7,6 +7,7 @@ import { sequelize } from '../database/connection.ts';
 import { Catalog, CatalogVersion } from '../database/models.ts';
 import { pathsOf } from '../services/catalog-files.ts';
 import { isOcrAvailable, runTool } from '../services/run-tool.ts';
+import { enqueue } from './queue.ts';
 
 const MAX_PAGES = 3000;
 /** Halaman dengan huruf atau angka kurang dari ini dianggap tidak memiliki teks. */
@@ -78,6 +79,7 @@ async function savePages(version: CatalogVersion, pages: PageInfo[], texts: stri
       { pageCount: pages.length, fileSize: size, textStatus, processStatus: 'ready', processError: null },
       { transaction },
     );
+    await enqueue('catalog.match', { versionId: version.id }, transaction);
     // Versi pertama langsung dipakai; versi berikutnya menunggu dipilih admin.
     await Catalog.update({ currentVersionId: version.id }, { where: { id: version.catalogId, currentVersionId: null }, transaction });
   });

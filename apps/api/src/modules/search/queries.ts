@@ -1,0 +1,129 @@
+import { type SearchResult, normalizePartNumber, type searchQuerySchema } from '@pkh/shared';
+import type { z } from 'zod';
+import { select } from '../../services/db.ts';
+import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
+import { findPublicCatalogs } from '../catalogs/queries.ts';
+import { findPublicModels } from '../motorcycles/queries.ts';
+import { PART_COLUMNS, PART_FROM, type PartRow, catalogPagesOfParts, modelsOfParts, presentPart } from '../parts/queries.ts';
+import { correctWords, wordsOf } from './words.ts';
+
+const MAX_WORDS = 8;
+const TOP = 6;
+/** Huruf dan angka yang sering tertukar saat disalin dari kemasan atau hasil scan. */
+const FOLD = (column: string) => `REPLACE(REPLACE(${column}, 'O', '0'), 'I', '1')`;
+const fold = (text: string) => text.replace(/O/g, '0').replace(/I/g, '1');
+
+interface ModelName {
+  id: number;
+  words: string[];
+}
+const loadModels = async (): Promise<ModelName[]> =>
+  (
+    await select<{ id: number; name: string; code: string | null }>(
+      `SELECT m.id, m.name, m.model_code AS code FROM motorcycle_models m JOIN motorcycle_categories c ON c.id = m.category_id
+       WHERE m.is_active AND c.is_active ORDER BY m.name`,
+    )
+  ).map((m) => ({ id: m.id, words: wordsOf(`${m.name} ${m.code ?? ''}`) }));
+
+/** Model yang paling banyak cocok dengan kata pencarian, dan kata mana saja yang menunjuk model itu. */
+function matchModels(models: ModelName[], tokens: string[]) {
+  let covered: boolean[] = [];
+  let best = 0;
+  let ids: number[] = [];
+  for (const m of models) {
+    const hits = tokens.map((t) => m.words.some((w) => w.startsWith(t)));
+    const count = hits.filter(Boolean).length;
+    if (!count || count < best) continue;
+    if (count > best) {
+      best = count;
+      ids = [];
+      covered = tokens.map(() => false);
+    }
+    ids.push(m.id);
+    covered = covered.map((c, i) => c || hits[i]!);
+  }
+  return { ids, covered, all: best === tokens.length };
+}
+
+const PARTS_OF_MODELS = `p.id IN (
+  SELECT s.spare_part_id FROM spare_part_compatibilities s JOIN motorcycle_variants mv ON mv.id = s.variant_id WHERE mv.is_active AND mv.model_id IN (:models)
+  UNION SELECT r.spare_part_id FROM catalog_part_refs r JOIN catalog_pages g ON g.id = r.page_id
+  JOIN catalogs k ON k.current_version_id = g.version_id AND k.status = 'published' WHERE k.model_id IN (:models))`;
+
+/**
+ * Tiap kata harus cocok dengan nama, kategori, atau nomor part. Kata yang menunjuk model
+ * ("kampas vario 125") boleh juga dipenuhi oleh part yang dipakai model itu.
+ */
+function partCondition(tokens: string[], models: ReturnType<typeof matchModels>) {
+  const values: Record<string, unknown> = { models: models.ids };
+  const word = (token: string, i: number) => {
+    values[`word${i}`] = likePattern(token);
+    return `(p.name LIKE :word${i} OR c.name LIKE :word${i}${/^[a-z0-9]{3,}$/.test(token) && /\d/.test(token) ? ` OR p.part_number_norm LIKE UPPER(:word${i})` : ''})`;
+  };
+  const conditions = tokens.map(word);
+  const rest = conditions.filter((_, i) => !models.covered[i]);
+  const ofModel = conditions.filter((_, i) => models.covered[i]);
+  if (ofModel.length) rest.push(`((${ofModel.join(' AND ')}) OR ${PARTS_OF_MODELS})`);
+  return { sql: rest.join(' AND ') || 'FALSE', values };
+}
+
+async function findParts(query: z.infer<typeof searchQuerySchema>, condition: string, values: Record<string, unknown>, order: string) {
+  const where = `WHERE p.is_active AND (${condition})`;
+  const [rows, [count]] = await Promise.all([
+    select<PartRow>(`SELECT ${PART_COLUMNS} ${PART_FROM} ${where} ORDER BY ${order} LIMIT :limit OFFSET :offset`, { ...values, ...offsetOf(query) }),
+    select<{ total: number }>(`SELECT COUNT(*) AS total FROM spare_parts p LEFT JOIN spare_part_categories c ON c.id = p.category_id ${where}`, values),
+  ]);
+  return { rows, total: count!.total };
+}
+
+export async function search(query: z.infer<typeof searchQuerySchema>): Promise<SearchResult> {
+  let tokens = wordsOf(query.q).slice(0, MAX_WORDS);
+  const names = await loadModels();
+  let models = matchModels(names, tokens);
+  let corrected: string | null = null;
+  let parts = { rows: [] as PartRow[], total: 0 };
+
+  // Nomor didahulukan: utuh, lalu awalan, lalu potongan di tengah.
+  const number = normalizePartNumber(query.q);
+  const numeric = /^[A-Z0-9]{3,40}$/.test(number) && /\d/.test(number);
+  if (numeric) {
+    const values = { number, prefix: `${number}%`, contains: `%${number}%`, folded: `%${fold(number)}%` };
+    const order = 'p.part_number_norm = :number DESC, p.part_number_norm LIKE :prefix DESC, p.part_number_norm';
+    parts = await findParts(query, 'p.part_number_norm LIKE :contains', values, order);
+    if (!parts.total) parts = await findParts(query, `${FOLD('p.part_number_norm')} LIKE :folded`, values, 'p.part_number_norm');
+  }
+
+  const byWords = () => {
+    const { sql, values } = partCondition(tokens, models);
+    return findParts(query, sql, { ...values, start: `${likePattern(tokens[0] ?? '').slice(1)}` }, 'p.name LIKE :start DESC, p.name, p.id');
+  };
+  if (!parts.total && tokens.length) {
+    parts = await byWords();
+    if (!parts.total && !models.all) {
+      const better = await correctWords(tokens, names.flatMap((m) => m.words));
+      if (better) {
+        const before = { tokens, models };
+        tokens = better;
+        models = matchModels(names, tokens);
+        parts = await byWords();
+        if (parts.total || models.all) corrected = tokens.join(' ');
+        else ({ tokens, models } = before);
+      }
+    }
+  }
+
+  const ids = parts.rows.map((r) => r.id);
+  const [partModels, pages, foundModels, catalogs] = await Promise.all([
+    modelsOfParts(ids),
+    catalogPagesOfParts(ids),
+    query.page === 1 && models.all && tokens.length ? findPublicModels(models.ids.slice(0, TOP)) : [],
+    query.page === 1 && tokens.length ? findPublicCatalogs(tokens, TOP) : [],
+  ]);
+  return {
+    parts: parts.rows.map((r) => ({ ...presentPart(r), models: partModels.get(r.id) ?? [], catalogPages: pages.get(r.id) ?? [] })),
+    meta: pageMeta(query, parts.total),
+    models: foundModels,
+    catalogs,
+    corrected,
+  };
+}

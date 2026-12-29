@@ -84,7 +84,7 @@ function VersionRow({ catalog, version: v, canEdit }: { catalog: AdminCatalogDet
           )}
         </p>
         <p className="mt-1 text-sm break-words text-muted">
-          {[v.originalName, v.pageCount && `${formatNumber(v.pageCount)} halaman`, formatSize(v.fileSize), v.textStatus && TEXT[v.textStatus]].filter(Boolean).join(' · ')}
+          {[v.originalName, v.pageCount && `${formatNumber(v.pageCount)} halaman`, formatSize(v.fileSize), v.textStatus && TEXT[v.textStatus], v.partCount && `${formatNumber(v.partCount)} part dikenali`].filter(Boolean).join(' · ')}
         </p>
         <p className="mt-0.5 text-sm text-muted">Diunggah {formatDateTime(v.createdAt)}</p>
       </div>

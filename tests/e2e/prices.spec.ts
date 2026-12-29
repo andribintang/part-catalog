@@ -48,6 +48,12 @@ test('harga dari file Excel sampai publik, lalu bulan berikutnya', async ({ page
   await expect(page.getByRole('heading', { name: 'KABEL CONTOH' })).toBeVisible();
   await expect(page.getByText('Rp 19.000')).toBeVisible();
 
+  // Pencarian dari halaman mana pun, dengan salah ketik.
+  await page.goto('/cari?q=kable+contoh');
+  await expect(page.getByText('Menampilkan hasil untuk kabel contoh')).toBeVisible();
+  await page.goto(`/cari?q=${p(2).replaceAll('-', '')}`);
+  await expect(page.getByRole('link', { name: new RegExp(`${p(2)}.*Rp 19.000`) })).toBeVisible();
+
   await createList(page, `${year}-02`, `Harga ${year} kedua`);
   await importFile(page, [[p(1), 'PAD CONTOH', 80000]]);
   await commit.click();

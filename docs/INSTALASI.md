@@ -32,6 +32,7 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 | `TRUST_PROXY` | Jumlah reverse proxy di depan aplikasi. Isi `1` bila memakai Nginx; bila salah, pembatasan percobaan login tidak akurat |
 | `STORAGE_DIR` | Tempat foto dan PDF, default `storage` di folder proyek. Wajib ikut di-backup bersama database |
 | `UPLOAD_MAX_MB` | Batas ukuran PDF katalog, default 200 |
+| `API_RATE_LIMIT` | Permintaan API per menit per alamat IP, default 600 |
 | `X_ACCEL` | `true` agar Nginx yang mengirim file PDF. Aktifkan hanya bila lokasi internal `/_storage/` sudah dibuat |
 | `DB_*` | Koneksi MySQL |
 

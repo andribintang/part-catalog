@@ -9,6 +9,7 @@ import { markChanged } from '../modules/prices/comparison.ts';
 import { type Cell, FileProblem, detectColumns, parseHet, parsePartNumber, readTable } from '../modules/prices/parse.ts';
 import { execute, select } from '../services/db.ts';
 import { uniqueSlug } from '../services/slug.ts';
+import { rematchAllCatalogs } from './queue.ts';
 
 const MAX_ROWS = 300_000;
 const CHUNK = 1000;
@@ -190,6 +191,7 @@ export const commitImport = ({ batchId, replace }: { batchId: number; replace: b
           { id: list.id, batchId },
           transaction,
         );
+        await rematchAllCatalogs(transaction);
         await markChanged(list.id, transaction);
         await batch.update({ status: 'committed', committedAt: new Date(), errorMessage: null }, { transaction });
       }),

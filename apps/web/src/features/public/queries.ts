@@ -1,4 +1,4 @@
-import type { CatalogDetail, CatalogSummary, CategoryRow, ModelDetail, ModelSummary, PartCategory, PartDetail, PriceInfo, PriceRow, PublicConfig } from '@pkh/shared';
+import type { CatalogDetail, CatalogSummary, CategoryRow, ModelDetail, ModelSummary, PartCategory, PartDetail, PriceInfo, PriceRow, PublicConfig, SearchResult } from '@pkh/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api.ts';
 
@@ -31,3 +31,10 @@ export const usePriceInfo = () => useQuery({ queryKey: ['price-info'], queryFn: 
 export const usePartCategories = () => useQuery({ queryKey: ['part-categories'], queryFn: () => api.get<PartCategory[]>('/part-categories') });
 export const usePart = (partNumber: string) =>
   useQuery({ queryKey: ['part', partNumber], queryFn: () => api.get<PartDetail>(`/parts/${encodeURIComponent(partNumber)}`) });
+export const useSearch = (q: string, page: number) =>
+  useQuery({
+    queryKey: ['search', q, page],
+    queryFn: () => api.get<SearchResult>(`/search?q=${encodeURIComponent(q)}&page=${page}`),
+    placeholderData: keepPreviousData,
+    enabled: q.length >= 2,
+  });

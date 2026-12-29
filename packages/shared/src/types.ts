@@ -141,6 +141,8 @@ export interface CatalogVersion {
   fileSize: number;
   pageCount: number | null;
   textStatus: TextStatus | null;
+  /** Jumlah Part Number terdaftar yang ditemukan di dalam PDF. */
+  partCount: number;
   processStatus: 'pending' | 'processing' | 'ready' | 'failed';
   processError: string | null;
   isCurrent: boolean;
@@ -284,4 +286,14 @@ export interface ImportRow {
   message: string | null;
   /** Baris duplikat berbeda harga; admin memilih salah satu. */
   canChoose: boolean;
+}
+
+export type PartHit = PartSummary & Pick<PartDetail, 'models' | 'catalogPages'>;
+export interface SearchResult {
+  parts: PartHit[];
+  meta: PageMeta;
+  models: ModelSummary[];
+  catalogs: CatalogSummary[];
+  /** Kata pencarian setelah salah ketiknya diperbaiki, bila itu yang dipakai. */
+  corrected: string | null;
 }

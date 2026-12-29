@@ -95,6 +95,16 @@ export const publicCatalogsOfModel = async (modelId: number) =>
     )
   ).map(publicSummary);
 
+/** Tiap kata harus ada di judul katalog atau nama modelnya. */
+export const findPublicCatalogs = async (words: string[], limit: number) =>
+  (
+    await select<CatalogRow>(
+      `SELECT ${COLUMNS} ${FROM} WHERE ${PUBLIC} AND ${words.map((_, i) => `(k.title LIKE :word${i} OR m.name LIKE :word${i})`).join(' AND ')}
+       ORDER BY k.published_at DESC, k.id DESC LIMIT :limit`,
+      { limit, ...Object.fromEntries(words.map((w, i) => [`word${i}`, likePattern(w)])) },
+    )
+  ).map(publicSummary);
+
 async function findPublic(slug: string) {
   const [row] = await select<CatalogRow>(`SELECT ${COLUMNS} ${FROM} WHERE ${PUBLIC} AND k.slug = :slug`, { slug });
   if (!row) throw notFound('Katalog tidak ditemukan');
@@ -177,7 +187,15 @@ export async function listAdminCatalogs(query: z.infer<typeof adminCatalogQueryS
 export async function getAdminCatalog(id: number): Promise<AdminCatalogDetail> {
   const [row] = await select<CatalogRow>(`SELECT ${COLUMNS} ${FROM} WHERE k.id = :id`, { id });
   if (!row) throw notFound('Katalog tidak ditemukan');
-  const versions = await CatalogVersion.findAll({ where: { catalogId: id }, order: [['id', 'DESC']] });
+  const [versions, parts] = await Promise.all([
+    CatalogVersion.findAll({ where: { catalogId: id }, order: [['id', 'DESC']] }),
+    select<{ versionId: number; total: number }>(
+      `SELECT g.version_id AS versionId, COUNT(DISTINCT r.spare_part_id) AS total FROM catalog_part_refs r JOIN catalog_pages g ON g.id = r.page_id
+       JOIN catalog_versions v ON v.id = g.version_id WHERE v.catalog_id = :id GROUP BY g.version_id`,
+      { id },
+    ),
+  ]);
+  const partCounts = new Map(parts.map((p) => [p.versionId, p.total]));
   return {
     ...adminSummary(row),
     allowDownload: !!row.allowDownload,
@@ -190,6 +208,7 @@ export async function getAdminCatalog(id: number): Promise<AdminCatalogDetail> {
       fileSize: Number(v.fileSize),
       pageCount: v.pageCount,
       textStatus: v.textStatus,
+      partCount: partCounts.get(v.id) ?? 0,
       processStatus: v.processStatus,
       processError: v.processError,
       isCurrent: v.id === row.versionId,

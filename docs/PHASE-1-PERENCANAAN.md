@@ -201,6 +201,8 @@ erDiagram
 
 **Kompatibilitas.** Part yang nomornya ditemukan di sebuah katalog diusulkan cocok dengan varian katalog itu, lalu disetujui admin (bisa massal). Bila satu PDF mencakup beberapa varian, usulan perlu dicek karena sebagian part bisa khusus satu varian.
 
+> **Perubahan saat Phase 3e, menunggu konfirmasi pemilik:** model yang memakai part diambil langsung dari katalog terbit yang memuat nomornya, tanpa persetujuan admin. Kecocokan per varian tetap diisi manual di halaman part.
+
 **Penghapusan.** Data yang sudah punya relasi atau riwayat dinonaktifkan atau diarsipkan, bukan dihapus fisik.
 
 **Pencarian ngram.** Daftar stopword bawaan MySQL membuang potongan yang mengandung huruf seperti "a" dan "i". `innodb_ft_enable_stopword` harus OFF saat index dibuat; tanpa itu banyak nama part tidak akan ditemukan. Akan dijaga dengan tes otomatis.

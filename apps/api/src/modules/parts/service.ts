@@ -4,6 +4,7 @@ import type { Transaction } from 'sequelize';
 import { sequelize } from '../../database/connection.ts';
 import { MotorcycleVariant, PartCategory, SparePart } from '../../database/models.ts';
 import { AppError, notFound } from '../../middleware/errors.ts';
+import { rematchAllCatalogs } from '../../jobs/queue.ts';
 import { logActivity } from '../../services/activity.ts';
 import { execute, select } from '../../services/db.ts';
 import { removeImage, saveImage } from '../../services/images.ts';
@@ -36,6 +37,7 @@ export const createPart = (req: Request) =>
   sequelize.transaction(async (transaction) => {
     const input = partSchema.parse(req.body);
     const row = await SparePart.create(await toColumns(input, null, transaction), { transaction });
+    await rematchAllCatalogs(transaction);
     await logActivity(req, { action: 'part.created', entityType: 'part', entityId: row.id, after: input }, transaction);
     return row.id;
   });
@@ -46,7 +48,9 @@ export const updatePart = (req: Request, id: number) =>
     const next = row.supersededById && (await SparePart.findByPk(row.supersededById, { transaction }));
     const before = partSchema.parse({ ...row.get(), supersededBy: next ? next.partNumber : null });
     const after = partSchema.parse({ ...before, ...req.body });
+    const norm = row.partNumberNorm;
     await row.update(await toColumns(after, id, transaction), { transaction });
+    if (row.partNumberNorm !== norm) await rematchAllCatalogs(transaction);
     await logActivity(req, { action: 'part.updated', entityType: 'part', entityId: id, before, after }, transaction);
   });
 

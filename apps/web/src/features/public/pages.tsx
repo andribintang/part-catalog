@@ -1,3 +1,4 @@
+import type { PartHit } from '@pkh/shared';
 import { BookOpen, Bookmark, SearchX, Tag, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -5,13 +6,14 @@ import { SearchForm } from '../../components/search-form.tsx';
 import { buttonClass } from '../../components/ui/button.tsx';
 import { Pagination } from '../../components/ui/pagination.tsx';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
-import { formatDate } from '../../lib/format.ts';
+import { formatDate, formatNumber } from '../../lib/format.ts';
 import { useTitle } from '../../lib/use-title.ts';
 import { CatalogList } from './catalogs.tsx';
 import { CategoryGrid } from './categories.tsx';
 import { InstallCard } from './install-card.tsx';
 import { ModelBrowser, ModelGrid } from './models.tsx';
-import { useCategories, useConfig, useLatestCatalogs, useModels } from './queries.ts';
+import { PartRow } from './parts.tsx';
+import { useCategories, useConfig, useLatestCatalogs, useModels, useSearch } from './queries.ts';
 
 const BrowseLink = () => (
   <Link to="/katalog" className={buttonClass('secondary')}>
@@ -107,25 +109,53 @@ export function CategoryPage() {
   );
 }
 
+const noteOf = (part: PartHit) => {
+  const [catalog] = part.catalogPages;
+  const models = part.models.slice(0, 3).map((m) => m.name).join(', ') + (part.models.length > 3 ? ` dan ${part.models.length - 3} lainnya` : '');
+  return [models, catalog && `${catalog.title} hal. ${catalog.pages[0]}`].filter(Boolean).join('. ');
+};
+
 function SearchResults({ q }: { q: string }) {
   const [page, setPage] = useState(1);
-  const { data, error, refetch } = useModels({ q, page });
+  const { data, error, refetch } = useSearch(q, page);
+  if (q.length < 2) return <p className="text-muted">Ketik minimal 2 karakter.</p>;
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
   if (!data) return <Skeleton className="h-48" />;
+  if (!data.meta.total && !data.models.length && !data.catalogs.length) {
+    return (
+      <EmptyState icon={SearchX} title={`Tidak ada hasil untuk "${q}"`} action={<BrowseLink />}>
+        Periksa penulisan Part Number, atau coba satu kata dari nama part.
+      </EmptyState>
+    );
+  }
   return (
     <div className="space-y-8">
-      {data.data.length > 0 ? (
+      {data.corrected && (
+        <p>Menampilkan hasil untuk <strong>{data.corrected}</strong>. <span className="text-muted">"{q}" tidak ditemukan.</span></p>
+      )}
+      {data.models.length > 0 && (
         <section>
           <h2 className="mb-4 text-lg font-bold">Model motor</h2>
-          <ModelGrid models={data.data} />
+          <ModelGrid models={data.models} />
+        </section>
+      )}
+      {data.catalogs.length > 0 && (
+        <section>
+          <h2 className="mb-4 text-lg font-bold">Katalog</h2>
+          <CatalogList catalogs={data.catalogs} />
+        </section>
+      )}
+      {data.meta.total > 0 && (
+        <section>
+          <h2 className="mb-4 text-lg font-bold">Spare part <span className="font-normal text-muted">{formatNumber(data.meta.total)}</span></h2>
+          <Card className="overflow-hidden">
+            <ul className="divide-y divide-line">
+              {data.parts.map((p) => <li key={p.id}><PartRow part={p} note={noteOf(p)} /></li>)}
+            </ul>
+          </Card>
           <Pagination meta={data.meta} onPage={setPage} />
         </section>
-      ) : (
-        <EmptyState icon={SearchX} title={`Tidak ada model yang cocok dengan "${q}"`} action={<BrowseLink />} />
       )}
-      <p className="text-sm text-muted">
-        Pencarian Part Number dan nama part belum tersedia karena data spare part belum dimuat ke aplikasi.
-      </p>
     </div>
   );
 }

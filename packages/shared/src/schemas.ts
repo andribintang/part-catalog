@@ -136,6 +136,7 @@ export const adminCatalogQuerySchema = pageQuerySchema.extend({
   status: z.enum(['draft', 'published']).optional(),
 });
 export const publicCatalogQuerySchema = pageQuerySchema;
+export const searchQuerySchema = pageQuerySchema.extend({ q: z.string().trim().min(2, 'Ketik minimal 2 karakter').max(100) });
 export const pageSearchSchema = z.object({ q: z.string().trim().min(2, 'Ketik minimal 2 karakter').max(100) });
 
 const partNumber = z
