@@ -76,13 +76,21 @@ test('katalog dari unggah PDF sampai dibaca dan dibagikan', async ({ page, isMob
   await expect(number).toHaveValue('12');
   expect(await page.locator('.page canvas').count()).toBeLessThan(15);
 
-  // Mencari
+  // Mencari dan berpindah halaman selagi PDF masih dibuka tidak boleh hilang
+  await page.route('**/*.pdf', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.reload();
   await page.getByRole('button', { name: 'Cari di katalog' }).click();
   await page.getByLabel('Kata atau Part Number').fill('uji000a20');
   await page.getByRole('button', { name: 'Cari', exact: true }).click();
   await page.getByRole('button', { name: /Halaman 20/ }).click();
   await expect(number).toHaveValue('20');
+  await expect.poll(() => inkOnPage(page, 20)).toBeGreaterThan(50);
   await expect.poll(() => page.evaluate(() => CSS.highlights.get('pdf-search')?.size ?? 0)).toBe(1);
+
+  await page.unroute('**/*.pdf');
 
   // Zoom
   const width = () => page.locator('.page[data-page-number="20"]').evaluate((e) => e.getBoundingClientRect().width);

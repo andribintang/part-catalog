@@ -61,12 +61,14 @@ function Viewer({ doc, slug, backTo, initialPage, onPage }: { doc: ViewerDocumen
   const [sharing, setSharing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [query, setQuery] = useState('');
+  /** Halaman yang dituju saat PDF selesai dibuka; bisa berubah selama menunggu. */
   const start = useRef(initialPage);
   useTitle(doc.title);
 
   useEffect(() => {
     const abort = new AbortController();
-    openPdf(container.current!, doc.fileUrl, start.current, { onPage: setPage, onScale: (scale, mode) => setZoom({ scale, mode }) }, abort.signal).then(
+    openPdf(container.current!, doc.fileUrl, () => start.current, { onPage: setPage, onScale: (scale, mode) => setZoom({ scale, mode }) }, abort.signal).then(
       (e) => !abort.signal.aborted && setEngine(e),
       () => !abort.signal.aborted && setError(true),
     );
@@ -77,6 +79,7 @@ function Viewer({ doc, slug, backTo, initialPage, onPage }: { doc: ViewerDocumen
   }, [doc.fileUrl]);
 
   useEffect(() => onPage(page), [page, onPage]);
+  useEffect(() => engine?.search(query), [engine, query]);
   useEffect(() => {
     const sync = () => setFullscreen(document.fullscreenElement !== null);
     document.addEventListener('fullscreenchange', sync);
@@ -89,7 +92,11 @@ function Viewer({ doc, slug, backTo, initialPage, onPage }: { doc: ViewerDocumen
   }, [notice]);
 
   const goTo = (n: number) => {
-    engine?.goTo(n);
+    if (engine) engine.goTo(n);
+    else {
+      start.current = n;
+      setPage(n);
+    }
     // Di HP panel menutupi halaman, jadi ditutup setelah memilih.
     if (window.innerWidth < 768) setPanel(null);
   };
@@ -131,7 +138,7 @@ function Viewer({ doc, slug, backTo, initialPage, onPage }: { doc: ViewerDocumen
       <div className="relative flex min-h-0 flex-1">
         {panel === 'pages' && <ThumbnailPanel doc={doc} page={page} onSelect={goTo} onClose={() => setPanel(null)} />}
         {panel === 'search' && (
-          <SearchPanel doc={doc} onQuery={(q) => engine?.search(q)} onSelect={goTo} onClose={() => setPanel(null)} searchOffline={(q) => searchInPdf(engine, q)} />
+          <SearchPanel doc={doc} onQuery={setQuery} onSelect={goTo} onClose={() => setPanel(null)} searchOffline={(q) => searchInPdf(engine, q)} />
         )}
         <div className="relative min-w-0 flex-1 bg-zinc-200">
           {/* PDF.js mewajibkan wadah berposisi absolut. */}

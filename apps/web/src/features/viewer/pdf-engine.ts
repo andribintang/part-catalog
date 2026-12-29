@@ -50,7 +50,7 @@ interface Handlers {
   onScale: (scale: number, mode: string) => void;
 }
 
-export async function openPdf(container: HTMLDivElement, url: string, initialPage: number, handlers: Handlers, signal: AbortSignal) {
+export async function openPdf(container: HTMLDivElement, url: string, initialPage: () => number, handlers: Handlers, signal: AbortSignal) {
   const { EventBus, PDFLinkService, PDFViewer: Viewer } = await import('pdfjs-dist/web/pdf_viewer.mjs');
   signal.throwIfAborted();
   const assets = `/pdfjs/${pdfjs.version}`;
@@ -90,7 +90,8 @@ export async function openPdf(container: HTMLDivElement, url: string, initialPag
   eventBus.on('textlayerrendered', refresh);
   eventBus.on('pagesinit', () => {
     viewer.currentScaleValue = 'page-width';
-    if (initialPage > 1) viewer.currentPageNumber = Math.min(initialPage, pdf.numPages);
+    const page = Math.min(initialPage(), pdf.numPages);
+    if (page > 1) viewer.currentPageNumber = page;
   });
   eventBus.on('pagechanging', (e: { pageNumber: number }) => handlers.onPage(e.pageNumber));
   eventBus.on('scalechanging', (e: { scale: number; presetValue?: string }) => handlers.onScale(e.scale, e.presetValue ?? ''));
