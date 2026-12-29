@@ -1,11 +1,12 @@
 import type { AdminCatalog } from '@pkh/shared';
 import { BookOpen, ChevronRight, Plus } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { buttonClass } from '../../../components/ui/button.tsx';
 import { SelectField, TextField } from '../../../components/ui/field.tsx';
 import { Pagination } from '../../../components/ui/pagination.tsx';
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../../components/ui/surface.tsx';
 import { formatNumber } from '../../../lib/format.ts';
+import { useFilters } from '../../../lib/use-filters.ts';
 import { useTitle } from '../../../lib/use-title.ts';
 import { Cover } from '../../public/catalogs.tsx';
 import { useCurrentUser } from '../layout.tsx';
@@ -18,20 +19,9 @@ export const StatusBadge = ({ status }: { status: AdminCatalog['status'] }) =>
 export function CatalogsPage() {
   useTitle('Katalog PDF');
   const user = useCurrentUser();
-  const [params, setParams] = useSearchParams();
-  const { data, error, refetch } = useAdminCatalogs(params.toString());
-  const change = (key: string, value: string) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (key !== 'page') next.delete('page');
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: key !== 'page', preventScrollReset: key !== 'page' },
-    );
-  const filtered = params.get('q') || params.get('status');
+  const { query, get, change } = useFilters();
+  const { data, error, refetch } = useAdminCatalogs(query);
+  const filtered = get('q') || get('status');
   return (
     <>
       <PageHeader
@@ -45,8 +35,8 @@ export function CatalogsPage() {
         }
       />
       <div className="mb-4 grid grid-cols-[1fr_8.5rem] gap-3 md:grid-cols-[1fr_12rem]">
-        <TextField label="Cari judul atau model" type="search" maxLength={100} value={params.get('q') ?? ''} onChange={(e) => change('q', e.target.value)} />
-        <SelectField label="Status" value={params.get('status') ?? ''} onChange={(e) => change('status', e.target.value)}>
+        <TextField label="Cari judul atau model" type="search" maxLength={100} value={get('q')} onChange={(e) => change('q', e.target.value)} />
+        <SelectField label="Status" value={get('status')} onChange={(e) => change('status', e.target.value)}>
           <option value="">Semua</option>
           <option value="published">Terbit</option>
           <option value="draft">Draft</option>

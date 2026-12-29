@@ -145,18 +145,6 @@ export function SearchPage() {
   );
 }
 
-export function PricesPage() {
-  useTitle('Daftar harga');
-  return (
-    <>
-      <PageHeader title="Daftar harga" description="Harga Eceran Tertinggi (HET) spare part Honda." />
-      <EmptyState icon={Tag} title="Belum ada daftar harga">
-        Harga akan tampil di sini setelah daftar harga resmi dipublikasikan.
-      </EmptyState>
-    </>
-  );
-}
-
 export function SavedPage() {
   useTitle('Tersimpan');
   return (

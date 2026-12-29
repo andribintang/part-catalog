@@ -61,7 +61,7 @@ function Viewer({ doc, slug, backTo, initialPage, onPage }: { doc: ViewerDocumen
   const [sharing, setSharing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('cari') ?? '');
   /** Halaman yang dituju saat PDF selesai dibuka; bisa berubah selama menunggu. */
   const start = useRef(initialPage);
   useTitle(doc.title);

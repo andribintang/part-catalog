@@ -1,0 +1,66 @@
+import { type Page, expect, test } from '@playwright/test';
+import { makeXlsx } from '../../apps/api/test/xlsx.ts';
+import { ADMIN, E2E_PASSWORD } from './accounts.ts';
+
+// Nomor, nama, dan harga di sini rekaan khusus tes.
+async function importFile(page: Page, rows: (string | number)[][]) {
+  await page.getByLabel('Pilih file harga').setInputFiles({
+    name: 'harga.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: makeXlsx([['Part Number', 'Nama Part', 'HET'], ...rows]),
+  });
+  await expect(page.getByRole('heading', { name: 'Ringkasan' })).toBeVisible({ timeout: 15_000 });
+}
+async function createList(page: Page, period: string, name: string) {
+  await page.goto('/admin/harga/baru');
+  await page.getByLabel('Periode').fill(period);
+  await page.getByLabel('Nama', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Simpan dan lanjutkan' }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+}
+
+test('harga dari file Excel sampai publik, lalu bulan berikutnya', async ({ page }, info) => {
+  test.setTimeout(60_000);
+  const mobile = info.project.name === 'mobile';
+  const p = (n: number) => `UJI-${mobile ? 'M' : 'D'}${info.repeatEachIndex}0-A0${n}`;
+  const year = (mobile ? 2010 : 2000) + info.repeatEachIndex;
+  await page.goto('/admin/harga');
+  await page.getByLabel('Email').fill(ADMIN.email);
+  await page.getByLabel('Kata sandi').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Masuk' }).click();
+  await expect(page.getByRole('heading', { name: 'Daftar harga', level: 1 })).toBeVisible();
+
+  await createList(page, `${year}-01`, `Harga ${year} pertama`);
+  await importFile(page, [[p(1), 'PAD CONTOH', 52000], [p(2), 'KABEL CONTOH', 'Rp 18.500'], [p(2), 'KABEL CONTOH', 19000], [p(3), 'BAUT CONTOH', 0]]);
+  const commit = page.getByRole('button', { name: /Masukkan \d+ harga ke draft/ });
+  await expect(commit).toBeDisabled();
+  await page.getByRole('button', { name: /^Gagal/ }).click();
+  await page.getByRole('listitem').filter({ hasText: '19.000' }).getByRole('button', { name: 'Pakai harga ini' }).click();
+  await expect(page.getByText('Harga harus lebih dari 0')).toBeVisible();
+  await page.getByLabel('Lewati 1 baris gagal').check();
+  await commit.click();
+  await expect(page.getByRole('button', { name: /^Part baru 2/ })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Publikasikan harga' }).click();
+  await expect(page.getByRole('button', { name: 'Batalkan publikasi' })).toBeVisible();
+
+  await page.goto(`/harga?q=${p(2)}`);
+  await page.getByRole('link', { name: new RegExp(p(2)) }).click();
+  await expect(page.getByRole('heading', { name: 'KABEL CONTOH' })).toBeVisible();
+  await expect(page.getByText('Rp 19.000')).toBeVisible();
+
+  await createList(page, `${year}-02`, `Harga ${year} kedua`);
+  await importFile(page, [[p(1), 'PAD CONTOH', 80000]]);
+  await commit.click();
+  await expect(page.getByText(/1 harga berubah 30% ke atas/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('+Rp 28.000 (+53,85%)')).toBeVisible();
+  await page.getByRole('button', { name: 'Publikasikan harga' }).click();
+  await page.getByRole('button', { name: 'Batalkan publikasi' }).waitFor();
+  await page.goto(`/part/${p(1)}`);
+  await expect(page.getByText('Rp 80.000')).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  await page.goto(`/admin/part?q=${p(1)}`);
+  await page.getByRole('link', { name: new RegExp(p(1)) }).click();
+  await expect(page.getByText(/Publikasi, Harga \d+ kedua/)).toBeVisible();
+});

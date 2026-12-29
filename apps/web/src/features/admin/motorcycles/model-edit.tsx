@@ -1,7 +1,7 @@
-import { type AdminModelDetail, PHOTO_MAX_MB } from '@pkh/shared';
+import type { AdminModelDetail } from '@pkh/shared';
 import { useMutation } from '@tanstack/react-query';
-import { ChevronLeft, ExternalLink, ImageUp } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ChevronLeft, ExternalLink } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { MotorPhoto } from '../../../components/motor-photo.tsx';
 import { Button, buttonClass } from '../../../components/ui/button.tsx';
@@ -14,6 +14,7 @@ import { useTitle } from '../../../lib/use-title.ts';
 import { NotFoundPage } from '../../public/pages.tsx';
 import { fieldsOf, formMessage } from '../auth-pages.tsx';
 import { useCurrentUser } from '../layout.tsx';
+import { PhotoCard } from '../photo-card.tsx';
 import { can } from '../session.ts';
 import { useAdminCategories, useAdminModel, useRefreshMotorcycles } from './queries.ts';
 import { VariantSection } from './variants.tsx';
@@ -95,45 +96,10 @@ function ModelForm({ model, onSaved }: { model?: AdminModelDetail; onSaved: (mod
 function PhotoSection({ model }: { model: AdminModelDetail }) {
   const user = useCurrentUser();
   const refresh = useRefreshMotorcycles();
-  const input = useRef<HTMLInputElement>(null);
-  const upload = useMutation({
-    mutationFn: (file: File) => {
-      if (file.size > PHOTO_MAX_MB * 1024 * 1024) throw new Error(`Ukuran foto maksimal ${PHOTO_MAX_MB} MB`);
-      const body = new FormData();
-      body.set('photo', file);
-      return api.post(`/admin/models/${model.id}/photo`, body);
-    },
-    onSuccess: refresh,
-  });
-  const remove = useMutation({ mutationFn: () => api.delete(`/admin/models/${model.id}/photo`), onSuccess: refresh });
   return (
-    <Card className="p-5">
-      <h2 className="mb-4 text-lg font-bold">Foto motor</h2>
+    <PhotoCard title="Foto motor" photo={model.photo} path={`/admin/models/${model.id}/photo`} canEdit={can(user, 'models.update')} onChanged={refresh}>
       <MotorPhoto photo={model.photo} name={model.name} size="large" className="aspect-4/3 w-full rounded-xl" />
-      {can(user, 'models.update') && (
-        <div className="mt-4 space-y-2">
-          <FormError>{(upload.error ?? remove.error)?.message}</FormError>
-          <input
-            ref={input}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            aria-label="Pilih foto"
-            className="sr-only"
-            tabIndex={-1}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) upload.mutate(file);
-            }}
-          />
-          <Button variant="secondary" loading={upload.isPending} className="w-full" onClick={() => input.current?.click()}>
-            <ImageUp className="size-4" aria-hidden /> {model.photo ? 'Ganti foto' : 'Unggah foto'}
-          </Button>
-          {model.photo && <ConfirmButton label="Hapus foto" confirmLabel="Ya, hapus foto" loading={remove.isPending} onConfirm={() => remove.mutate()} className="w-full" />}
-          <p className="text-sm text-muted">JPG, PNG, atau WebP. Maksimal {PHOTO_MAX_MB} MB.</p>
-        </div>
-      )}
-    </Card>
+    </PhotoCard>
   );
 }
 

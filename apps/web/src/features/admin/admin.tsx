@@ -10,6 +10,12 @@ import { CategoriesPage } from './motorcycles/categories.tsx';
 import { ModelEditPage, NewModelPage } from './motorcycles/model-edit.tsx';
 import { ModelsPage } from './motorcycles/models.tsx';
 import { OverviewPage } from './overview.tsx';
+import { PartCategoriesPage } from './parts/part-categories.tsx';
+import { NewPartPage, PartEditPage } from './parts/part-edit.tsx';
+import { PartsPage } from './parts/parts.tsx';
+import { ImportPage } from './prices/import-page.tsx';
+import { PriceListPage } from './prices/price-list-detail.tsx';
+import { NewPriceListPage, PriceListsPage } from './prices/price-lists.tsx';
 import { UsersPage } from './users.tsx';
 
 // Nama berkas ini menentukan nama chunk "admin-*", yang dikecualikan dari precache PWA.
@@ -38,6 +44,26 @@ export const adminRoutes: RouteObject[] = [
           { index: true, element: <CatalogsPage /> },
           { path: ':id', element: <CatalogEditPage /> },
           { element: <RequirePermission permission="catalogs.create" />, children: [{ path: 'baru', element: <NewCatalogPage /> }] },
+        ],
+      },
+      {
+        path: 'part',
+        element: <RequirePermission permission="parts.view" />,
+        children: [
+          { index: true, element: <PartsPage /> },
+          { path: 'kategori', element: <PartCategoriesPage /> },
+          { path: ':id', element: <PartEditPage /> },
+          { element: <RequirePermission permission="parts.create" />, children: [{ path: 'baru', element: <NewPartPage /> }] },
+        ],
+      },
+      {
+        path: 'harga',
+        element: <RequirePermission permission="prices.view" />,
+        children: [
+          { index: true, element: <PriceListsPage /> },
+          { path: ':id', element: <PriceListPage /> },
+          { path: 'impor/:id', element: <ImportPage /> },
+          { element: <RequirePermission permission="prices.update" />, children: [{ path: 'baru', element: <NewPriceListPage /> }] },
         ],
       },
       { path: 'akun', element: <AccountPage /> },

@@ -25,6 +25,8 @@ const schema = z.object({
     .min(1)
     .default('storage')
     .transform((dir) => resolve(ROOT, dir)),
+  /** Permintaan API per menit per alamat IP. Pengguna seluler sering berbagi satu IP operator. */
+  API_RATE_LIMIT: z.coerce.number().int().min(60).default(600),
   UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(2000).default(200),
   /** Serahkan pengiriman file ke Nginx lewat X-Accel-Redirect (lokasi internal /_storage/). */
   X_ACCEL: z.stringbool().default(false),

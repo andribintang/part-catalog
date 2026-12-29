@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPartNumber, normalizePartNumber } from './part-number.ts';
 import { ROLE_CODES } from './permissions.ts';
 
 const email = z
@@ -136,3 +137,71 @@ export const adminCatalogQuerySchema = pageQuerySchema.extend({
 });
 export const publicCatalogQuerySchema = pageQuerySchema;
 export const pageSearchSchema = z.object({ q: z.string().trim().min(2, 'Ketik minimal 2 karakter').max(100) });
+
+const partNumber = z
+  .string('Part Number wajib diisi')
+  .trim()
+  .toUpperCase()
+  .max(40, 'Part Number maksimal 40 karakter')
+  .refine((v) => isPartNumber(normalizePartNumber(v)), 'Part Number berisi minimal 4 huruf atau angka; pemisahnya hanya spasi atau tanda hubung');
+const partName = z.string('Nama part wajib diisi').trim().min(2, 'Nama minimal 2 karakter').max(190, 'Nama maksimal 190 karakter');
+export const HET_MAX = 1_000_000_000;
+const het = z.int('Harga harus berupa angka bulat').min(1, 'Harga harus lebih dari 0').max(HET_MAX, 'Harga terlalu besar');
+
+export const partSchema = z.object({
+  partNumber,
+  name: partName,
+  categoryId: z.int().positive().nullable().default(null),
+  /** Part Number pengganti, bila part ini sudah digantikan. */
+  supersededBy: z.preprocess((v) => (v === '' ? null : v), partNumber.nullable().default(null)),
+  isActive: z.boolean().default(true),
+});
+export const partCategorySchema = categorySchema.pick({ name: true, sortOrder: true });
+export const compatibilitySchema = z.object({ variantIds: z.array(z.int().positive()).max(1000) });
+export const adminPartQuerySchema = pageQuerySchema.extend({
+  q: z.string().trim().max(100).default(''),
+  category: z.coerce.number().int().positive().optional(),
+  status: z.enum(['active', 'inactive', 'no-price']).optional(),
+});
+
+const period = z.string('Periode wajib diisi').regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Pilih bulan dan tahun');
+export const publicPriceQuerySchema = pageQuerySchema.extend({
+  q: z.string().trim().max(100).default(''),
+  category: slugText.optional(),
+  period: period.optional(),
+  sort: z.enum(['name', '-name', 'het', '-het']).default('name'),
+});
+export const partNumberParamSchema = z.object({ partNumber: z.string().max(80).transform(normalizePartNumber) });
+
+export const priceListSchema = z.object({
+  name: z.string().trim().min(3, 'Nama minimal 3 karakter').max(120, 'Nama maksimal 120 karakter'),
+  period,
+  effectiveFrom: z.iso.date('Tanggal berlaku tidak valid'),
+  /** full: file berisi seluruh part. partial: hanya part yang berubah. */
+  scope: z.enum(['full', 'partial']).default('full'),
+});
+export const priceItemSchema = z.object({
+  partNumber,
+  /** Wajib hanya bila Part Number belum terdaftar. */
+  name: z.preprocess((v) => (v === '' ? null : v), partName.nullable().default(null)),
+  het,
+});
+export const COMPARISON_KINDS = ['up', 'down', 'same', 'new', 'missing'] as const;
+export const comparisonQuerySchema = pageQuerySchema.extend({
+  q: z.string().trim().max(100).default(''),
+  kind: z.enum([...COMPARISON_KINDS, 'large']).optional(),
+});
+/** Perubahan harga sebesar ini (persen) disorot karena mungkin salah ketik. */
+export const LARGE_CHANGE_PERCENT = 30;
+
+const column = z.int().min(0).max(200);
+export const importMappingSchema = z.object({
+  partNumber: column,
+  het: column,
+  name: column.nullable().default(null),
+  category: column.nullable().default(null),
+});
+export const importRowsQuerySchema = pageQuerySchema.extend({ status: z.enum(['valid', 'warning', 'error', 'skipped']).optional() });
+export const importCommitSchema = z.object({ skipErrors: z.boolean().default(false), replace: z.boolean().default(false) });
+export const priceSettingsSchema = z.object({ allowExport: z.boolean() });
+export const IMPORT_MAX_MB = 20;

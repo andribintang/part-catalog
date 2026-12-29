@@ -18,6 +18,8 @@ import { authRoutes } from './modules/auth/routes.ts';
 import { catalogAdminRoutes, catalogFileRoutes, catalogPublicRoutes } from './modules/catalogs/routes.ts';
 import { motorcycleAdminRoutes, motorcyclePublicRoutes } from './modules/motorcycles/routes.ts';
 import { overviewRoutes } from './modules/overview/routes.ts';
+import { partAdminRoutes, partPublicRoutes } from './modules/parts/routes.ts';
+import { priceAdminRoutes, pricePublicRoutes } from './modules/prices/routes.ts';
 import { publicRoutes } from './modules/public/routes.ts';
 import { userRoutes } from './modules/users/routes.ts';
 
@@ -66,6 +68,8 @@ export function createApp() {
     .use('/users', userRoutes)
     .use('/activity-logs', activityRoutes)
     .use('/catalogs', catalogAdminRoutes)
+    .use(partAdminRoutes)
+    .use(priceAdminRoutes)
     .use(motorcycleAdminRoutes);
 
   const api = Router()
@@ -82,6 +86,8 @@ export function createApp() {
     .use(publicRoutes)
     .use(motorcyclePublicRoutes)
     .use(catalogPublicRoutes)
+    .use(partPublicRoutes)
+    .use(pricePublicRoutes)
     .use(['/auth', '/admin'], (_req, res, next) => {
       res.set('Cache-Control', 'no-store');
       next();

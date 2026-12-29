@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'react-router';
 import { ErrorState } from '../components/ui/surface.tsx';
 import { PublicLayout } from '../features/public/layout.tsx';
-import { AboutPage, CatalogPage, CategoryPage, HomePage, NotFoundPage, PricesPage, SavedPage, SearchPage } from '../features/public/pages.tsx';
+import { AboutPage, CatalogPage, CategoryPage, HomePage, NotFoundPage, SavedPage, SearchPage } from '../features/public/pages.tsx';
+import { PartPage, PricesPage } from '../features/public/parts.tsx';
 import { ModelPage } from '../features/public/models.tsx';
 import { ApiError } from '../lib/api.ts';
 import { applyPendingUpdate } from '../lib/service-worker.ts';
@@ -49,6 +50,7 @@ export const router = createBrowserRouter(
           { path: 'motor/:model', element: <ModelPage /> },
           { path: 'cari', element: <SearchPage /> },
           { path: 'harga', element: <PricesPage /> },
+          { path: 'part/:partNumber', element: <PartPage /> },
           { path: 'tersimpan', element: <SavedPage /> },
           { path: 'tentang', element: <AboutPage /> },
           { path: '*', element: <NotFoundPage /> },

@@ -1,4 +1,4 @@
-import type { RoleCode, TextStatus } from '@pkh/shared';
+import type { ImportBatch, ImportMapping, ImportSummary, RoleCode, TextStatus } from '@pkh/shared';
 import {
   type BelongsToManySetAssociationsMixin,
   type CreationOptional,
@@ -264,6 +264,97 @@ CatalogVersion.init(
     createdAt: DataTypes.DATE(3),
   },
   { sequelize, tableName: 'catalog_versions' },
+);
+
+export class PartCategory extends Model<InferAttributes<PartCategory>, InferCreationAttributes<PartCategory>> {
+  declare id: CreationOptional<number>;
+  declare name: string;
+  declare slug: string;
+  declare sortOrder: CreationOptional<number>;
+}
+PartCategory.init(
+  { id, name: DataTypes.STRING(80), slug: DataTypes.STRING(100), sortOrder: DataTypes.SMALLINT.UNSIGNED },
+  { sequelize, tableName: 'spare_part_categories' },
+);
+
+/** Kolom current_* sengaja tidak ada di sini: hanya current-prices.ts yang boleh mengubahnya. */
+export class SparePart extends Model<InferAttributes<SparePart>, InferCreationAttributes<SparePart>> {
+  declare id: CreationOptional<number>;
+  declare partNumber: string;
+  declare partNumberNorm: string;
+  declare name: string;
+  declare categoryId: CreationOptional<number | null>;
+  declare imagePath: CreationOptional<string | null>;
+  declare supersededById: CreationOptional<number | null>;
+  declare isActive: CreationOptional<boolean>;
+}
+SparePart.init(
+  {
+    id,
+    partNumber: DataTypes.STRING(40),
+    partNumberNorm: DataTypes.STRING(40),
+    name: DataTypes.STRING(190),
+    categoryId: DataTypes.INTEGER.UNSIGNED,
+    imagePath: DataTypes.STRING(255),
+    supersededById: DataTypes.INTEGER.UNSIGNED,
+    isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
+  },
+  { sequelize, tableName: 'spare_parts' },
+);
+
+export class PriceList extends Model<InferAttributes<PriceList>, InferCreationAttributes<PriceList>> {
+  declare id: CreationOptional<number>;
+  declare name: string;
+  declare period: string;
+  declare effectiveFrom: string;
+  declare scope: 'full' | 'partial';
+  declare status: CreationOptional<'draft' | 'published' | 'unpublished'>;
+  declare publishedAt: CreationOptional<Date | null>;
+  declare publishedBy: CreationOptional<number | null>;
+}
+PriceList.init(
+  {
+    id,
+    name: DataTypes.STRING(120),
+    period: DataTypes.CHAR(7),
+    effectiveFrom: DataTypes.DATEONLY,
+    scope: DataTypes.ENUM('full', 'partial'),
+    status: { type: DataTypes.ENUM('draft', 'published', 'unpublished'), defaultValue: 'draft' },
+    publishedAt: DataTypes.DATE(3),
+    publishedBy: DataTypes.INTEGER.UNSIGNED,
+  },
+  { sequelize, tableName: 'price_lists' },
+);
+
+export class PriceImport extends Model<InferAttributes<PriceImport>, InferCreationAttributes<PriceImport>> {
+  declare id: CreationOptional<number>;
+  declare priceListId: ForeignKey<number>;
+  declare originalName: string;
+  /** Relatif terhadap STORAGE_DIR. */
+  declare filePath: string;
+  declare status: CreationOptional<ImportBatch['status']>;
+  declare mappingJson: CreationOptional<{ columns: string[]; samples: string[][]; headerRow: number; mapping: ImportMapping | null } | null>;
+  declare summaryJson: CreationOptional<ImportSummary | null>;
+  declare errorMessage: CreationOptional<string | null>;
+  declare createdBy: ForeignKey<number | null>;
+  declare committedAt: CreationOptional<Date | null>;
+  declare createdAt: CreationOptional<Date>;
+}
+PriceImport.init(
+  {
+    id,
+    priceListId: DataTypes.INTEGER.UNSIGNED,
+    originalName: DataTypes.STRING(255),
+    filePath: DataTypes.STRING(255),
+    status: { type: DataTypes.ENUM('uploaded', 'validating', 'ready', 'committed', 'failed'), defaultValue: 'uploaded' },
+    mappingJson: DataTypes.JSON,
+    summaryJson: DataTypes.JSON,
+    errorMessage: DataTypes.STRING(500),
+    createdBy: DataTypes.INTEGER.UNSIGNED,
+    committedAt: DataTypes.DATE(3),
+    createdAt: DataTypes.DATE(3),
+  },
+  { sequelize, tableName: 'import_batches' },
 );
 
 const rolePermission = {

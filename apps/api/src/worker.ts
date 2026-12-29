@@ -3,6 +3,8 @@ import { logger } from './config/logger.ts';
 import { sequelize } from './database/connection.ts';
 import { handlers } from './jobs/handlers.ts';
 import { processNextJob, requeueInterrupted } from './jobs/queue.ts';
+import { refreshPrices } from './modules/prices/current-prices.ts';
+import { todayWib } from './services/wib.ts';
 
 // Jalankan tepat satu worker (lihat requeueInterrupted).
 const IDLE_MS = 2000;
@@ -11,8 +13,15 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => 
 
 await requeueInterrupted();
 logger.info('Worker siap');
+let pricesDate = '';
 while (running) {
   try {
+    // Harga terjadwal mulai berlaku saat tanggal WIB berganti, atau saat worker baru menyala.
+    const today = todayWib();
+    if (pricesDate !== today) {
+      await refreshPrices();
+      pricesDate = today;
+    }
     if (!(await processNextJob(handlers))) await sleep(IDLE_MS);
   } catch (error) {
     logger.error({ err: error }, 'Worker tidak dapat mengambil tugas');

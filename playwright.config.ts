@@ -20,6 +20,6 @@ export default defineConfig({
   webServer: {
     command: 'npx tsx tests/e2e/prepare.ts && npx concurrently -k "node apps/api/dist/worker.js" "node apps/api/dist/server.js"',
     url: `http://localhost:${PORT}/health`,
-    env: { NODE_ENV: 'production', PORT: String(PORT), DB_NAME, STORAGE_DIR: 'storage/e2e', APP_ORIGIN: `http://localhost:${PORT}` },
+    env: { NODE_ENV: 'production', API_RATE_LIMIT: '5000', PORT: String(PORT), DB_NAME, STORAGE_DIR: 'storage/e2e', APP_ORIGIN: `http://localhost:${PORT}` },
   },
 });

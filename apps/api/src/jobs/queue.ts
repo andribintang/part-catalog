@@ -5,6 +5,8 @@ import { sequelize } from '../database/connection.ts';
 export interface JobPayloads {
   'catalog.process': { versionId: number };
   'catalog.ocr': { versionId: number };
+  'import.validate': { batchId: number };
+  'import.commit': { batchId: number; replace: boolean };
 }
 export type JobType = keyof JobPayloads;
 export type JobHandlers = { [T in JobType]: (payload: JobPayloads[T]) => Promise<void> };

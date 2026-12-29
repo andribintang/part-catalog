@@ -1,4 +1,5 @@
 import { type Options, ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { env } from '../config/env.ts';
 import { AppError } from './errors.ts';
 
 // Hitungan disimpan di memori proses: cukup untuk satu instance API.
@@ -16,7 +17,7 @@ const limiter = (options: Partial<Options>) =>
 export const createLimiters = () => ({
   api: limiter({
     windowMs: MINUTE,
-    limit: 300,
+    limit: env.API_RATE_LIMIT,
     // Pratinjau admin memuat banyak potongan PDF; endpoint-nya sudah wajib login.
     skip: (req) => /^\/admin\/catalogs\/\d+\/versions\/\d+\/(file\.pdf|thumbs\/)/.test(req.path),
   }),

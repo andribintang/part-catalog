@@ -11,3 +11,9 @@ export const formatCc = (cc: number | null) => (cc === null ? null : `${number.f
 export const formatSize = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${number.format(Math.round(bytes / 104857.6) / 10)} MB`;
 export const formatNumber = (v: number) => number.format(v);
+const month = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const formatRupiah = (v: number) => `Rp ${number.format(v)}`;
+/** "2025-01" menjadi "Januari 2025". */
+export const formatPeriod = (v: string) => month.format(new Date(`${v}-01`));
+export const formatPercent = (v: number) => `${v > 0 ? '+' : ''}${number.format(v)}%`;
+export const formatDiff = (v: number) => `${v > 0 ? '+' : v < 0 ? '-' : ''}Rp ${number.format(Math.abs(v))}`;

@@ -9,17 +9,13 @@ import type {
   ViewerDocument,
   adminCatalogQuerySchema,
 } from '@pkh/shared';
-import { QueryTypes } from 'sequelize';
 import type { z } from 'zod';
 import { env } from '../../config/env.ts';
-import { sequelize } from '../../database/connection.ts';
 import { CatalogVersion } from '../../database/models.ts';
 import { notFound } from '../../middleware/errors.ts';
+import { select } from '../../services/db.ts';
 import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
 import { isOcrAvailable } from '../../services/run-tool.ts';
-
-const select = <T extends object>(sql: string, replacements: Record<string, unknown> = {}) =>
-  sequelize.query<T>(sql, { replacements, type: QueryTypes.SELECT });
 
 interface CatalogRow {
   id: number;

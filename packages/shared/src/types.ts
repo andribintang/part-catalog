@@ -163,3 +163,125 @@ export interface PageHit {
   page: number;
   snippet: string;
 }
+
+export interface PartCategory {
+  id: number;
+  name: string;
+  slug: string;
+  sortOrder: number;
+  partCount: number;
+}
+
+export interface PartSummary {
+  id: number;
+  partNumber: string;
+  name: string;
+  photo: Photo;
+  category: { id: number; name: string } | null;
+  het: number | null;
+  /** Tanggal mulai berlaku, YYYY-MM-DD. */
+  effectiveFrom: string | null;
+  period: string | null;
+}
+export type PriceRow = PartSummary;
+export interface PriceInfo {
+  periods: string[];
+  effectiveFrom: string | null;
+  updatedAt: string | null;
+  allowExport: boolean;
+}
+export type PartDetail = PartSummary & {
+  models: { id: number; name: string; slug: string }[];
+  catalogPages: { title: string; slug: string; pages: number[] }[];
+  supersededBy: { partNumber: string; name: string } | null;
+};
+export type AdminPart = PartSummary & { isActive: boolean };
+export type AdminPartDetail = AdminPart & {
+  supersededBy: { partNumber: string; name: string } | null;
+  compatibilities: { variantId: number; variantName: string; modelId: number; modelName: string }[];
+  priceHistory: PriceHistoryRow[];
+};
+export interface PriceHistoryRow {
+  id: number;
+  listName: string;
+  oldHet: number | null;
+  newHet: number | null;
+  diffAmount: number | null;
+  diffPercent: number | null;
+  effectiveFrom: string;
+  action: 'publish' | 'unpublish' | 'correction';
+  actor: string | null;
+  createdAt: string;
+}
+
+export interface PriceList {
+  id: number;
+  name: string;
+  period: string;
+  effectiveFrom: string;
+  scope: 'full' | 'partial';
+  status: 'draft' | 'published' | 'unpublished';
+  /** Sudah dipublikasikan, tetapi tanggal berlakunya belum tiba. */
+  scheduled: boolean;
+  publishedAt: string | null;
+  itemCount: number;
+}
+export type ComparisonKind = 'up' | 'down' | 'same' | 'new' | 'missing';
+export type PriceListDetail = PriceList & {
+  comparison: Record<ComparisonKind | 'large', number>;
+  /** Daftar terbit yang tanggal berlakunya lebih baru, sehingga daftar ini tidak menjadi harga terkini. */
+  newerList: string | null;
+  imports: ImportBatch[];
+};
+export interface ComparisonRow {
+  partId: number;
+  partNumber: string;
+  name: string;
+  oldHet: number | null;
+  newHet: number | null;
+  diffAmount: number | null;
+  diffPercent: number | null;
+  kind: ComparisonKind;
+}
+
+export interface ImportMapping {
+  partNumber: number;
+  het: number;
+  name: number | null;
+  category: number | null;
+}
+export interface ImportSummary {
+  valid: number;
+  warning: number;
+  error: number;
+  skipped: number;
+  up: number;
+  down: number;
+  same: number;
+  new: number;
+  large: number;
+}
+export interface ImportBatch {
+  id: number;
+  priceListId: number;
+  originalName: string;
+  status: 'uploaded' | 'validating' | 'ready' | 'committed' | 'failed';
+  error: string | null;
+  columns: string[];
+  samples: string[][];
+  mapping: ImportMapping | null;
+  summary: ImportSummary | null;
+  createdAt: string;
+}
+export interface ImportRow {
+  rowNo: number;
+  partNumber: string;
+  name: string;
+  rawHet: string;
+  het: number | null;
+  currentHet: number | null;
+  status: 'valid' | 'warning' | 'error' | 'skipped';
+  message: string | null;
+  /** Baris duplikat berbeda harga; admin memilih salah satu. */
+  canChoose: boolean;
+}
