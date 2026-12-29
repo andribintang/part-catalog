@@ -6,3 +6,5 @@ dist/
 storage/
 coverage/
 *.log
+test-results/
+playwright-report/

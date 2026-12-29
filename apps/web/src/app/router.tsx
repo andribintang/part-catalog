@@ -1,0 +1,63 @@
+import { useEffect } from 'react';
+import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'react-router';
+import { ErrorState } from '../components/ui/surface.tsx';
+import { PublicLayout } from '../features/public/layout.tsx';
+import { AboutPage, CatalogPage, CategoryPage, HomePage, NotFoundPage, PricesPage, SavedPage, SearchPage } from '../features/public/pages.tsx';
+import { ApiError } from '../lib/api.ts';
+import { applyPendingUpdate } from '../lib/service-worker.ts';
+
+function Root() {
+  const { pathname } = useLocation();
+  useEffect(applyPendingUpdate, [pathname]);
+  return (
+    <>
+      <Outlet />
+      <ScrollRestoration />
+    </>
+  );
+}
+
+function CrashPage() {
+  const error = navigator.onLine ? null : new ApiError(0, 'NETWORK', '');
+  return (
+    <main className="mx-auto max-w-lg p-4 pt-20">
+      <ErrorState error={error} onRetry={() => window.location.reload()} />
+    </main>
+  );
+}
+
+const Loading = () => <p role="status" className="grid min-h-dvh place-items-center text-muted">Memuat…</p>;
+
+export const router = createBrowserRouter(
+  [
+  {
+    id: 'root',
+    element: <Root />,
+    errorElement: <CrashPage />,
+    hydrateFallbackElement: <Loading />,
+    children: [
+      {
+        element: <PublicLayout />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: 'katalog', element: <CatalogPage /> },
+          { path: 'katalog/:kategori', element: <CategoryPage /> },
+          { path: 'cari', element: <SearchPage /> },
+          { path: 'harga', element: <PricesPage /> },
+          { path: 'tersimpan', element: <SavedPage /> },
+          { path: 'tentang', element: <AboutPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
+    ],
+  },
+  ],
+  {
+    // Kode dashboard hanya diunduh ketika /admin dibuka.
+    patchRoutesOnNavigation: async ({ path, patch }) => {
+      if (!/^\/admin(\/|$)/.test(path)) return;
+      const { adminRoutes } = await import('../features/admin/admin.tsx');
+      patch('root', [{ path: 'admin', children: adminRoutes }]);
+    },
+  },
+);

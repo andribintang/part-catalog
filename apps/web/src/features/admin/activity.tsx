@@ -1,0 +1,61 @@
+import type { ActivityRow } from '@pkh/shared';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { History } from 'lucide-react';
+import { useState } from 'react';
+import { Pagination } from '../../components/ui/pagination.tsx';
+import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
+import { api } from '../../lib/api.ts';
+import { formatDateTime } from '../../lib/format.ts';
+import { useTitle } from '../../lib/use-title.ts';
+
+const LABELS: Record<string, string> = {
+  'auth.login': 'Masuk ke dashboard',
+  'auth.login_failed': 'Gagal masuk',
+  'auth.logout': 'Keluar',
+  'auth.password_changed': 'Mengganti kata sandi',
+  'user.created': 'Menambah pengguna',
+  'user.updated': 'Mengubah pengguna',
+  'user.password_reset': 'Mereset kata sandi pengguna',
+};
+
+export function ActivityList({ limit, paginate }: { limit: number; paginate?: boolean }) {
+  const [page, setPage] = useState(1);
+  const { data, error, refetch } = useQuery({
+    queryKey: ['admin', 'activity', limit, page],
+    queryFn: () => api.page<ActivityRow>(`/admin/activity-logs?limit=${limit}&page=${page}`),
+    placeholderData: keepPreviousData,
+  });
+  if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
+  if (!data) return <Skeleton className="h-64" />;
+  if (!data.data.length) return <EmptyState icon={History} title="Belum ada aktivitas" />;
+  return (
+    <>
+      <Card>
+        <ul className="divide-y divide-line">
+          {data.data.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-5 py-3.5 text-sm">
+              <span>
+                <span className="font-medium">{LABELS[r.action] ?? r.action}</span>
+                <span className="text-muted">
+                  {r.entityId !== null && ` #${r.entityId}`} oleh {r.userName ?? 'pengguna terhapus'}
+                </span>
+              </span>
+              <time dateTime={r.createdAt} className="text-muted">{formatDateTime(r.createdAt)}</time>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      {paginate && <Pagination meta={data.meta} onPage={setPage} />}
+    </>
+  );
+}
+
+export function ActivityPage() {
+  useTitle('Log aktivitas');
+  return (
+    <>
+      <PageHeader title="Log aktivitas" description="Catatan tindakan pengguna di dashboard." />
+      <ActivityList limit={25} paginate />
+    </>
+  );
+}

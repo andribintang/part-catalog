@@ -1,0 +1,46 @@
+import type { ApiErrorBody, PageMeta } from '@pkh/shared';
+import { setCachedAt } from './connectivity.ts';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly fields: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, {
+      method,
+      ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Tidak dapat terhubung. Periksa koneksi internet Anda.');
+  }
+  if (method === 'GET') setCachedAt(res.headers.get('X-Cached-At'));
+  if (res.status === 204) return undefined as T;
+
+  const json = (await res.json().catch(() => null)) as (T & Partial<ApiErrorBody>) | null;
+  if (!res.ok || json === null) {
+    const e = json?.error;
+    throw new ApiError(res.status, e?.code ?? 'UNKNOWN', e?.message ?? 'Terjadi gangguan. Coba lagi nanti.', e?.fields);
+  }
+  return json;
+}
+
+export interface Page<T> {
+  data: T[];
+  meta: PageMeta;
+}
+
+export const api = {
+  get: <T>(path: string) => request<{ data: T }>('GET', path).then((r) => r.data),
+  page: <T>(path: string) => request<Page<T>>('GET', path),
+  post: <T = void>(path: string, body?: unknown) => request<{ data: T } | undefined>('POST', path, body).then((r) => r?.data as T),
+  patch: <T>(path: string, body: unknown) => request<{ data: T }>('PATCH', path, body).then((r) => r.data),
+};
