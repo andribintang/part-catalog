@@ -1,12 +1,14 @@
 {
   "name": "@pkh/api",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "dev:worker": "tsx watch src/worker.ts",
     "build": "node build.mjs",
     "start": "node dist/server.js",
+    "start:worker": "node dist/worker.js",
     "migrate": "tsx src/cli/migrate.ts",
     "admin:create": "tsx src/cli/create-admin.ts",
     "typecheck": "tsc --noEmit -p .",

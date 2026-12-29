@@ -3,6 +3,8 @@ import { NotFoundPage } from '../public/pages.tsx';
 import { AccountPage } from './account.tsx';
 import { ActivityPage } from './activity.tsx';
 import { LoginPage } from './auth-pages.tsx';
+import { CatalogEditPage, NewCatalogPage } from './catalogs/catalog-edit.tsx';
+import { CatalogsPage } from './catalogs/catalogs.tsx';
 import { AdminLayout, RequirePermission } from './layout.tsx';
 import { CategoriesPage } from './motorcycles/categories.tsx';
 import { ModelEditPage, NewModelPage } from './motorcycles/model-edit.tsx';
@@ -27,6 +29,15 @@ export const adminRoutes: RouteObject[] = [
           { path: 'kategori', element: <CategoriesPage /> },
           { path: ':id', element: <ModelEditPage /> },
           { element: <RequirePermission permission="models.create" />, children: [{ path: 'baru', element: <NewModelPage /> }] },
+        ],
+      },
+      {
+        path: 'katalog',
+        element: <RequirePermission permission="catalogs.view" />,
+        children: [
+          { index: true, element: <CatalogsPage /> },
+          { path: ':id', element: <CatalogEditPage /> },
+          { element: <RequirePermission permission="catalogs.create" />, children: [{ path: 'baru', element: <NewCatalogPage /> }] },
         ],
       },
       { path: 'akun', element: <AccountPage /> },

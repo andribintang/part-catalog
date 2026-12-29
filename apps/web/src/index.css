@@ -39,3 +39,11 @@
     }
   }
 }
+
+::highlight(pdf-search) {
+  background-color: rgb(255 196 0 / 0.55);
+}
+
+.pdfViewer.removePageBorders .page {
+  margin: 0 auto 8px;
+}

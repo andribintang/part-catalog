@@ -90,7 +90,7 @@ export const variantSchema = z
   .object({ name, variantCode: optionalText(40), ...years, isActive: z.boolean().default(true) })
   .superRefine(checkYears);
 
-const slugText = z.string().trim().max(140);
+const slugText = z.string().trim().max(210);
 
 export const adminModelQuerySchema = pageQuerySchema.extend({
   q: z.string().trim().max(100).default(''),
@@ -106,3 +106,33 @@ export const publicModelQuerySchema = pageQuerySchema.extend({
 export const slugParamSchema = z.object({ slug: slugText });
 
 export const PHOTO_MAX_MB = 5;
+
+export const catalogSchema = z
+  .object({
+    modelId: z.int('Pilih model motor').positive('Pilih model motor'),
+    title: z.string().trim().min(3, 'Judul minimal 3 karakter').max(190, 'Judul maksimal 190 karakter'),
+    periodStart: year.nullable().default(null),
+    periodEnd: year.nullable().default(null),
+    allowDownload: z.boolean().default(true),
+    variantIds: z.array(z.int().positive()).max(200).default([]),
+  })
+  .superRefine((v, ctx) => {
+    if (v.periodEnd === null) return;
+    if (v.periodStart === null) {
+      ctx.addIssue({ code: 'custom', path: ['periodStart'], message: 'Isi tahun awal terlebih dahulu' });
+    } else if (v.periodEnd < v.periodStart) {
+      ctx.addIssue({ code: 'custom', path: ['periodEnd'], message: 'Tahun akhir tidak boleh sebelum tahun awal' });
+    }
+  });
+
+export const versionLabelSchema = z.object({
+  versionLabel: z.string('Label versi wajib diisi').trim().min(1, 'Label versi wajib diisi').max(40, 'Maksimal 40 karakter'),
+});
+
+export const adminCatalogQuerySchema = pageQuerySchema.extend({
+  q: z.string().trim().max(100).default(''),
+  model: z.coerce.number().int().positive().optional(),
+  status: z.enum(['draft', 'published']).optional(),
+});
+export const publicCatalogQuerySchema = pageQuerySchema;
+export const pageSearchSchema = z.object({ q: z.string().trim().min(2, 'Ketik minimal 2 karakter').max(100) });

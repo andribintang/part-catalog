@@ -9,7 +9,10 @@ import { applyPendingUpdate } from '../lib/service-worker.ts';
 
 function Root() {
   const { pathname } = useLocation();
-  useEffect(applyPendingUpdate, [pathname]);
+  useEffect(() => {
+    // Jangan memuat ulang tepat ketika pengguna mulai membaca katalog.
+    if (!pathname.startsWith('/baca/')) applyPendingUpdate();
+  }, [pathname]);
   return (
     <>
       <Outlet />
@@ -50,6 +53,11 @@ export const router = createBrowserRouter(
           { path: 'tentang', element: <AboutPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
+      },
+      { path: 'baca/:slug', lazy: async () => ({ Component: (await import('../features/viewer/viewer.tsx')).CatalogReaderPage }) },
+      {
+        path: 'admin/katalog/:id/pratinjau/:versionId',
+        lazy: async () => ({ Component: (await import('../features/viewer/viewer.tsx')).PreviewPage }),
       },
     ],
   },

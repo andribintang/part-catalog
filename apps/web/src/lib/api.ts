@@ -46,3 +46,22 @@ export const api = {
   delete: (path: string) => request<void>('DELETE', path),
   patch: <T>(path: string, body: unknown) => request<{ data: T }>('PATCH', path, body).then((r) => r.data),
 };
+
+/** Unggahan dengan laporan kemajuan; fetch belum mendukungnya di semua browser. */
+export function uploadWithProgress<T>(path: string, body: FormData, onProgress: (percent: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/v1${path}`);
+    xhr.responseType = 'json';
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.onerror = () => reject(new ApiError(0, 'NETWORK', 'Unggahan terputus. Periksa koneksi lalu coba lagi.'));
+    xhr.onload = () => {
+      const json = xhr.response as ({ data: T } & Partial<ApiErrorBody>) | null;
+      if (xhr.status < 300 && json) return resolve(json.data);
+      const e = json?.error;
+      const message = xhr.status === 413 ? 'Ukuran file melebihi batas server' : 'Unggahan gagal. Coba lagi nanti.';
+      reject(new ApiError(xhr.status, e?.code ?? 'UNKNOWN', e?.message ?? message, e?.fields));
+    };
+    xhr.send(body);
+  });
+}

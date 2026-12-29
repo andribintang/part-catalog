@@ -1,4 +1,4 @@
-import type { RoleCode } from '@pkh/shared';
+import type { RoleCode, TextStatus } from '@pkh/shared';
 import {
   type BelongsToManySetAssociationsMixin,
   type CreationOptional,
@@ -199,6 +199,71 @@ MotorcycleVariant.init(
     isActive: DataTypes.BOOLEAN,
   },
   { sequelize, tableName: 'motorcycle_variants' },
+);
+
+export class Catalog extends Model<InferAttributes<Catalog>, InferCreationAttributes<Catalog>> {
+  declare id: CreationOptional<number>;
+  declare modelId: ForeignKey<number>;
+  declare title: string;
+  declare slug: string;
+  declare periodStart: number | null;
+  declare periodEnd: number | null;
+  declare currentVersionId: CreationOptional<number | null>;
+  declare status: CreationOptional<'draft' | 'published' | 'archived'>;
+  declare allowDownload: boolean;
+  declare publishedAt: CreationOptional<Date | null>;
+}
+Catalog.init(
+  {
+    id,
+    modelId: DataTypes.INTEGER.UNSIGNED,
+    title: DataTypes.STRING(190),
+    slug: DataTypes.STRING(210),
+    periodStart: DataTypes.SMALLINT.UNSIGNED,
+    periodEnd: DataTypes.SMALLINT.UNSIGNED,
+    currentVersionId: DataTypes.INTEGER.UNSIGNED,
+    status: { type: DataTypes.ENUM('draft', 'published', 'archived'), defaultValue: 'draft' },
+    allowDownload: DataTypes.BOOLEAN,
+    publishedAt: DataTypes.DATE(3),
+  },
+  { sequelize, tableName: 'catalogs' },
+);
+
+export class CatalogVersion extends Model<InferAttributes<CatalogVersion>, InferCreationAttributes<CatalogVersion>> {
+  declare id: CreationOptional<number>;
+  declare catalogId: ForeignKey<number>;
+  declare versionLabel: string;
+  declare publicId: string;
+  declare originalName: string;
+  /** Folder versi, relatif terhadap STORAGE_DIR. */
+  declare filePath: string;
+  declare fileSize: number;
+  declare sha256: string;
+  declare pageCount: CreationOptional<number | null>;
+  declare textStatus: CreationOptional<TextStatus | null>;
+  declare processStatus: CreationOptional<'pending' | 'processing' | 'ready' | 'failed'>;
+  declare processError: CreationOptional<string | null>;
+  declare uploadedBy: ForeignKey<number | null>;
+  declare createdAt: CreationOptional<Date>;
+}
+CatalogVersion.init(
+  {
+    id,
+    catalogId: DataTypes.INTEGER.UNSIGNED,
+    versionLabel: DataTypes.STRING(40),
+    publicId: DataTypes.CHAR(36),
+    originalName: DataTypes.STRING(255),
+    filePath: DataTypes.STRING(255),
+    fileSize: DataTypes.BIGINT.UNSIGNED,
+    sha256: DataTypes.CHAR(64),
+    pageCount: DataTypes.INTEGER.UNSIGNED,
+    textStatus: DataTypes.ENUM('native', 'ocr', 'none'),
+    processStatus: { type: DataTypes.ENUM('pending', 'processing', 'ready', 'failed'), defaultValue: 'pending' },
+    processError: DataTypes.STRING(500),
+    uploadedBy: DataTypes.INTEGER.UNSIGNED,
+    createdAt: DataTypes.DATE(3),
+  },
+  { sequelize, tableName: 'catalog_versions' },
 );
 
 const rolePermission = {

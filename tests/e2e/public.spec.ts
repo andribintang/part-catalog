@@ -60,11 +60,11 @@ test('halaman yang pernah dibuka tetap tampil saat offline, dengan label data te
   await page.goto('/');
   await waitForServiceWorker(page);
   await page.reload();
-  await expect(page.getByRole('link', { name: /Matic/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Matic/ })).toBeVisible();
 
   await context.setOffline(true);
   await page.goto('/katalog');
-  await expect(page.getByRole('link', { name: /Matic/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Matic/ })).toBeVisible();
   await expect(page.getByText(/Menampilkan data tersimpan per/)).toBeVisible();
 
   await page.goto('/admin');
@@ -72,7 +72,7 @@ test('halaman yang pernah dibuka tetap tampil saat offline, dengan label data te
 
   await context.setOffline(false);
   await page.goto('/katalog');
-  await expect(page.getByRole('link', { name: /Matic/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Matic/ })).toBeVisible();
   await expect(page.getByText(/Menampilkan data tersimpan per/)).toBeHidden();
 });
 

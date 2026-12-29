@@ -7,10 +7,11 @@ import { Pagination } from '../../components/ui/pagination.tsx';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
 import { formatDate } from '../../lib/format.ts';
 import { useTitle } from '../../lib/use-title.ts';
+import { CatalogList } from './catalogs.tsx';
 import { CategoryGrid } from './categories.tsx';
 import { InstallCard } from './install-card.tsx';
 import { ModelBrowser, ModelGrid } from './models.tsx';
-import { useCategories, useConfig, useModels } from './queries.ts';
+import { useCategories, useConfig, useLatestCatalogs, useModels } from './queries.ts';
 
 const BrowseLink = () => (
   <Link to="/katalog" className={buttonClass('secondary')}>
@@ -22,6 +23,7 @@ export function HomePage() {
   useTitle();
   const { data: config } = useConfig();
   const { data: newest } = useModels({ sort: 'newest', limit: 6 });
+  const { data: catalogs } = useLatestCatalogs(6);
   const updated = (value: string | null | undefined) => (value ? `Diperbarui ${formatDate(value)}` : 'Belum ada data');
   return (
     <div className="space-y-10">
@@ -53,6 +55,13 @@ export function HomePage() {
         <h2 className="mb-4 text-xl font-bold tracking-tight">Pilih jenis motor</h2>
         <CategoryGrid />
       </section>
+
+      {!!catalogs?.data.length && (
+        <section>
+          <h2 className="mb-4 text-xl font-bold tracking-tight">Katalog terbaru</h2>
+          <CatalogList catalogs={catalogs.data} />
+        </section>
+      )}
 
       {!!newest?.data.length && (
         <section>

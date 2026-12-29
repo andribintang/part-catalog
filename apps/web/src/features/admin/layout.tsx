@@ -20,7 +20,7 @@ interface Item {
 const NAV: Item[] = [
   { to: '/admin', label: 'Ringkasan', icon: LayoutDashboard, permission: 'dashboard.view' },
   { to: '/admin/motor', label: 'Model motor', icon: Bike, permission: 'models.view' },
-  { label: 'Katalog PDF', icon: BookOpen, permission: 'catalogs.view' },
+  { to: '/admin/katalog', label: 'Katalog PDF', icon: BookOpen, permission: 'catalogs.view' },
   { label: 'Data part', icon: Cog, permission: 'parts.view' },
   { label: 'Daftar harga', icon: Tag, permission: 'prices.view' },
   { label: 'Statistik', icon: BarChart3, permission: 'analytics.view' },

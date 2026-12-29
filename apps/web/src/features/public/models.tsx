@@ -1,5 +1,6 @@
-import type { ModelSummary } from '@pkh/shared';
+import type { ModelDetail, ModelSummary } from '@pkh/shared';
 import { BookOpen, ChevronLeft, SearchX } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { MotorPhoto } from '../../components/motor-photo.tsx';
 import { SelectField, TextField } from '../../components/ui/field.tsx';
@@ -8,6 +9,7 @@ import { Badge, Card, EmptyState, ErrorState, Skeleton } from '../../components/
 import { ApiError } from '../../lib/api.ts';
 import { formatCc, formatYears } from '../../lib/format.ts';
 import { useTitle } from '../../lib/use-title.ts';
+import { CatalogList } from './catalogs.tsx';
 import { NotFoundPage } from './pages.tsx';
 import { useModel, useModels } from './queries.ts';
 
@@ -84,6 +86,40 @@ export function ModelBrowser({ category }: { category: string }) {
   );
 }
 
+function ModelCatalogs({ model }: { model: ModelDetail }) {
+  const [variantId, setVariantId] = useState('');
+  if (!model.catalogs.length) {
+    return (
+      <EmptyState icon={BookOpen} title="Katalog belum tersedia">
+        Katalog untuk model ini belum dipublikasikan.
+      </EmptyState>
+    );
+  }
+  // Katalog tanpa daftar varian berlaku untuk semua varian.
+  const matching = model.catalogs.filter((c) => !variantId || !c.variants.length || c.variants.some((v) => String(v.id) === variantId));
+  return (
+    <>
+      {model.variants.length > 1 && (
+        <div className="mb-4 max-w-xs">
+          <SelectField label="Tipe atau varian motor Anda" value={variantId} onChange={(e) => setVariantId(e.target.value)}>
+            <option value="">Semua varian</option>
+            {model.variants.map((v) => (
+              <option key={v.id} value={v.id}>
+                {[v.name, formatYears(v.yearStart, v.yearEnd)].filter(Boolean).join(', ')}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+      )}
+      {matching.length ? (
+        <CatalogList catalogs={matching} />
+      ) : (
+        <EmptyState icon={BookOpen} title="Belum ada katalog untuk varian ini" />
+      )}
+    </>
+  );
+}
+
 export function ModelPage() {
   const { model: slug = '' } = useParams();
   const { data: m, error, refetch } = useModel(slug);
@@ -139,9 +175,7 @@ export function ModelPage() {
       )}
       <section className="mt-10">
         <h2 className="mb-4 text-xl font-bold tracking-tight">Katalog part</h2>
-        <EmptyState icon={BookOpen} title="Katalog belum tersedia">
-          Katalog untuk model ini belum dipublikasikan.
-        </EmptyState>
+        <ModelCatalogs model={m} />
       </section>
     </>
   );

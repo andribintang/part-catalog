@@ -100,4 +100,66 @@ export interface Variant {
 
 export type AdminModel = ModelSummary & { isActive: boolean };
 export type AdminModelDetail = AdminModel & { variants: Variant[] };
-export type ModelDetail = ModelSummary & { variants: Variant[] };
+export type ModelDetail = ModelSummary & { variants: Variant[]; catalogs: CatalogSummary[] };
+
+export type TextStatus = 'native' | 'ocr' | 'none';
+
+export interface CatalogSummary {
+  id: number;
+  title: string;
+  slug: string;
+  periodStart: number | null;
+  periodEnd: number | null;
+  publishedAt: string | null;
+  pageCount: number | null;
+  fileSize: number | null;
+  coverUrl: string | null;
+  model: { id: number; name: string; slug: string };
+  variants: { id: number; name: string }[];
+}
+
+/** Semua yang diperlukan PDF Viewer untuk membuka satu file. */
+export interface ViewerDocument {
+  title: string;
+  fileUrl: string;
+  /** Alamat thumbnail; `{page}` diganti nomor halaman. */
+  thumbUrl: string;
+  /** Alamat API pencarian teks, tanpa prefix /api/v1. */
+  searchPath: string;
+  pageCount: number;
+  fileSize: number;
+  textStatus: TextStatus;
+  downloadUrl: string | null;
+}
+
+export type CatalogDetail = CatalogSummary & { document: ViewerDocument };
+
+export interface CatalogVersion {
+  id: number;
+  versionLabel: string;
+  originalName: string;
+  fileSize: number;
+  pageCount: number | null;
+  textStatus: TextStatus | null;
+  processStatus: 'pending' | 'processing' | 'ready' | 'failed';
+  processError: string | null;
+  isCurrent: boolean;
+  createdAt: string;
+}
+
+export type AdminCatalog = CatalogSummary & {
+  status: 'draft' | 'published' | 'archived';
+  versionLabel: string | null;
+  processStatus: CatalogVersion['processStatus'] | null;
+};
+export type AdminCatalogDetail = AdminCatalog & {
+  allowDownload: boolean;
+  versions: CatalogVersion[];
+  ocrAvailable: boolean;
+  uploadMaxMb: number;
+};
+
+export interface PageHit {
+  page: number;
+  snippet: string;
+}

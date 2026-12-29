@@ -20,7 +20,8 @@ export default defineConfig({
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg}', 'icon-192.png', 'assets/*-latin-wght-normal-*.woff2'],
         // Dashboard admin tidak ikut diunduh ke perangkat pengunjung publik.
-        globIgnores: ['assets/admin-*'],
+        // PDF Viewer disimpan saat pertama kali dibuka (lihat sw.ts).
+        globIgnores: ['assets/admin-*', 'assets/viewer-*', 'assets/pdf*', 'assets/*.svg', 'pdfjs/**'],
       },
       manifest: {
         id: '/',

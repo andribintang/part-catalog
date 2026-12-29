@@ -27,10 +27,16 @@ registerRoute(
 
 precacheAndRoute(self.__WB_MANIFEST);
 
-// Nama gambar berganti setiap kali fotonya diganti, jadi salinan di cache tidak pernah usang.
+// Alamat foto dan thumbnail berganti setiap kali isinya diganti, jadi salinan di cache tidak pernah usang.
 registerRoute(
-  ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/media/'),
-  new CacheFirst({ cacheName: 'images', plugins: [new ExpirationPlugin({ maxEntries: 150, purgeOnQuotaError: true })] }),
+  ({ url, sameOrigin }) => sameOrigin && (url.pathname.startsWith('/media/') || /^\/api\/v1\/files\/.+\.webp$/.test(url.pathname)),
+  new CacheFirst({ cacheName: 'images', plugins: [new ExpirationPlugin({ maxEntries: 400, purgeOnQuotaError: true })] }),
+);
+
+// Berkas aplikasi yang tidak ikut precache, terutama PDF Viewer. Namanya memuat hash atau versi.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && /^\/(assets|pdfjs)\//.test(url.pathname) && !url.pathname.startsWith('/assets/admin-'),
+  new CacheFirst({ cacheName: 'app-files', plugins: [new ExpirationPlugin({ maxEntries: 80, purgeOnQuotaError: true })] }),
 );
 
 const PRIVATE_API = /^\/api\/v1\/(admin|auth|me)(\/|$)/;
@@ -41,7 +47,7 @@ const PRIVATE_API = /^\/api\/v1\/(admin|auth|me)(\/|$)/;
  */
 registerRoute(
   ({ url, sameOrigin }) =>
-    sameOrigin && url.pathname.startsWith('/api/v1/') && !PRIVATE_API.test(url.pathname),
+    sameOrigin && url.pathname.startsWith('/api/v1/') && !PRIVATE_API.test(url.pathname) && !url.pathname.startsWith('/api/v1/files/'),
   new NetworkFirst({
     cacheName: 'api-public',
     plugins: [

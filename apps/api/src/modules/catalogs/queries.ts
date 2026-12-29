@@ -1,0 +1,228 @@
+import type {
+  AdminCatalog,
+  AdminCatalogDetail,
+  CatalogDetail,
+  CatalogSummary,
+  CatalogVersion as VersionView,
+  PageHit,
+  TextStatus,
+  ViewerDocument,
+  adminCatalogQuerySchema,
+} from '@pkh/shared';
+import { QueryTypes } from 'sequelize';
+import type { z } from 'zod';
+import { env } from '../../config/env.ts';
+import { sequelize } from '../../database/connection.ts';
+import { CatalogVersion } from '../../database/models.ts';
+import { notFound } from '../../middleware/errors.ts';
+import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
+import { isOcrAvailable } from '../../services/run-tool.ts';
+
+const select = <T extends object>(sql: string, replacements: Record<string, unknown> = {}) =>
+  sequelize.query<T>(sql, { replacements, type: QueryTypes.SELECT });
+
+interface CatalogRow {
+  id: number;
+  title: string;
+  slug: string;
+  periodStart: number | null;
+  periodEnd: number | null;
+  status: AdminCatalog['status'];
+  allowDownload: number;
+  publishedAt: Date | null;
+  modelId: number;
+  modelName: string;
+  modelSlug: string;
+  publicId: string | null;
+  versionLabel: string | null;
+  processStatus: VersionView['processStatus'] | null;
+  pageCount: number | null;
+  fileSize: number | null;
+  textStatus: TextStatus | null;
+  versionId: number | null;
+  variants: { id: number; name: string }[] | null;
+}
+
+const COLUMNS = `k.id, k.title, k.slug, k.period_start AS periodStart, k.period_end AS periodEnd, k.status,
+  k.allow_download AS allowDownload, k.published_at AS publishedAt,
+  m.id AS modelId, m.name AS modelName, m.slug AS modelSlug,
+  v.id AS versionId, v.public_id AS publicId, v.version_label AS versionLabel, v.process_status AS processStatus,
+  v.page_count AS pageCount, v.file_size AS fileSize, v.text_status AS textStatus,
+  (SELECT JSON_ARRAYAGG(JSON_OBJECT('id', mv.id, 'name', mv.name)) FROM catalog_variants cv
+    JOIN motorcycle_variants mv ON mv.id = cv.variant_id WHERE cv.catalog_id = k.id) AS variants`;
+const FROM = `FROM catalogs k
+  JOIN motorcycle_models m ON m.id = k.model_id
+  JOIN motorcycle_categories c ON c.id = m.category_id
+  LEFT JOIN catalog_versions v ON v.id = k.current_version_id`;
+/** Satu-satunya definisi "katalog boleh dilihat publik". */
+const PUBLIC = "k.status = 'published' AND m.is_active AND c.is_active AND v.process_status = 'ready'";
+
+const publicFile = (publicId: string) => `/api/v1/files/catalogs/${publicId}`;
+const adminFile = (catalogId: number, versionId: number) => `/api/v1/admin/catalogs/${catalogId}/versions/${versionId}`;
+
+const summary = (r: CatalogRow, filesAt: string | null): CatalogSummary => ({
+  id: r.id,
+  title: r.title,
+  slug: r.slug,
+  periodStart: r.periodStart,
+  periodEnd: r.periodEnd,
+  publishedAt: r.publishedAt?.toISOString() ?? null,
+  pageCount: r.pageCount,
+  fileSize: r.fileSize === null ? null : Number(r.fileSize),
+  coverUrl: filesAt && r.pageCount ? `${filesAt}/thumbs/1.webp` : null,
+  model: { id: r.modelId, name: r.modelName, slug: r.modelSlug },
+  variants: (r.variants ?? []).sort((a, b) => a.name.localeCompare(b.name)),
+});
+const publicSummary = (r: CatalogRow) => summary(r, publicFile(r.publicId!));
+const adminSummary = (r: CatalogRow): AdminCatalog => ({
+  ...summary(r, r.versionId ? adminFile(r.id, r.versionId) : null),
+  status: r.status,
+  versionLabel: r.versionLabel,
+  processStatus: r.processStatus,
+});
+
+/* ---------- Publik ---------- */
+
+export async function listPublicCatalogs(query: { page: number; limit: number }) {
+  const [rows, [count]] = await Promise.all([
+    select<CatalogRow>(`SELECT ${COLUMNS} ${FROM} WHERE ${PUBLIC} ORDER BY k.published_at DESC, k.id DESC LIMIT :limit OFFSET :offset`, offsetOf(query)),
+    select<{ total: number }>(`SELECT COUNT(*) AS total ${FROM} WHERE ${PUBLIC}`),
+  ]);
+  return { data: rows.map(publicSummary), meta: pageMeta(query, count!.total) };
+}
+
+export const publicCatalogsOfModel = async (modelId: number) =>
+  (
+    await select<CatalogRow>(
+      `SELECT ${COLUMNS} ${FROM} WHERE ${PUBLIC} AND k.model_id = :modelId ORDER BY k.period_start DESC, k.title, k.id`,
+      { modelId },
+    )
+  ).map(publicSummary);
+
+async function findPublic(slug: string) {
+  const [row] = await select<CatalogRow>(`SELECT ${COLUMNS} ${FROM} WHERE ${PUBLIC} AND k.slug = :slug`, { slug });
+  if (!row) throw notFound('Katalog tidak ditemukan');
+  return row;
+}
+
+export async function getPublicCatalog(slug: string): Promise<CatalogDetail> {
+  const row = await findPublic(slug);
+  const base = publicFile(row.publicId!);
+  return {
+    ...publicSummary(row),
+    document: {
+      title: row.title,
+      fileUrl: `${base}.pdf`,
+      thumbUrl: `${base}/thumbs/{page}.webp`,
+      searchPath: `/catalogs/${row.slug}/search`,
+      pageCount: row.pageCount!,
+      fileSize: Number(row.fileSize),
+      textStatus: row.textStatus!,
+      downloadUrl: row.allowDownload ? `${base}.pdf?unduh=1` : null,
+    },
+  };
+}
+
+/** File hanya boleh dibuka lewat alamat publik bila ini versi yang sedang dipakai katalog terbit. */
+export async function findPublicFile(publicId: string) {
+  const [row] = await select<{ filePath: string; slug: string; allowDownload: number }>(
+    `SELECT v.file_path AS filePath, k.slug, k.allow_download AS allowDownload ${FROM} WHERE ${PUBLIC} AND v.public_id = :publicId`,
+    { publicId },
+  );
+  if (!row) throw notFound('File tidak ditemukan');
+  return row;
+}
+
+/* ---------- Pencarian teks di dalam satu versi ---------- */
+
+const SNIPPET = 60;
+
+function snippetOf(text: string, q: string) {
+  const flat = text.replace(/\s+/g, ' ');
+  // Bagian antarhuruf boleh dipisah tanda hubung atau spasi, sama seperti di query.
+  const pattern = [...q.replace(/[\s-]/g, '')].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]*');
+  const at = pattern ? flat.search(new RegExp(pattern, 'i')) : 0;
+  const start = Math.max(0, at - SNIPPET);
+  const end = Math.max(0, at) + q.length + SNIPPET;
+  return `${start > 0 ? '…' : ''}${flat.slice(start, end)}${end < flat.length ? '…' : ''}`;
+}
+
+const squash = (column: string) => `REGEXP_REPLACE(${column}, '[[:space:]-]+', '')`;
+
+async function searchVersion(versionId: number, q: string): Promise<PageHit[]> {
+  const compact = q.replace(/[\s-]/g, '');
+  if (!compact) return [];
+  const rows = await select<{ page: number; text: string }>(
+    `SELECT page_number AS page, text_content AS text FROM catalog_pages
+     WHERE version_id = :versionId AND ${squash('text_content')} LIKE :pattern ORDER BY page_number LIMIT 200`,
+    { versionId, pattern: likePattern(compact) },
+  );
+  return rows.map((r) => ({ page: r.page, snippet: snippetOf(r.text, q) }));
+}
+
+export const searchPublicCatalog = async (slug: string, q: string) => searchVersion((await findPublic(slug)).versionId!, q);
+
+/* ---------- Admin ---------- */
+
+export async function listAdminCatalogs(query: z.infer<typeof adminCatalogQuerySchema>) {
+  const conditions = ['TRUE'];
+  if (query.q) conditions.push('(k.title LIKE :q OR m.name LIKE :q)');
+  if (query.model) conditions.push('k.model_id = :model');
+  if (query.status) conditions.push('k.status = :status');
+  const where = `WHERE ${conditions.join(' AND ')}`;
+  const values = { q: likePattern(query.q), model: query.model, status: query.status };
+  const [rows, [count]] = await Promise.all([
+    select<CatalogRow>(`SELECT ${COLUMNS} ${FROM} ${where} ORDER BY k.id DESC LIMIT :limit OFFSET :offset`, { ...values, ...offsetOf(query) }),
+    select<{ total: number }>(`SELECT COUNT(*) AS total ${FROM} ${where}`, values),
+  ]);
+  return { data: rows.map(adminSummary), meta: pageMeta(query, count!.total) };
+}
+
+export async function getAdminCatalog(id: number): Promise<AdminCatalogDetail> {
+  const [row] = await select<CatalogRow>(`SELECT ${COLUMNS} ${FROM} WHERE k.id = :id`, { id });
+  if (!row) throw notFound('Katalog tidak ditemukan');
+  const versions = await CatalogVersion.findAll({ where: { catalogId: id }, order: [['id', 'DESC']] });
+  return {
+    ...adminSummary(row),
+    allowDownload: !!row.allowDownload,
+    ocrAvailable: await isOcrAvailable(),
+    uploadMaxMb: env.UPLOAD_MAX_MB,
+    versions: versions.map((v) => ({
+      id: v.id,
+      versionLabel: v.versionLabel,
+      originalName: v.originalName,
+      fileSize: Number(v.fileSize),
+      pageCount: v.pageCount,
+      textStatus: v.textStatus,
+      processStatus: v.processStatus,
+      processError: v.processError,
+      isCurrent: v.id === row.versionId,
+      createdAt: v.createdAt.toISOString(),
+    })),
+  };
+}
+
+export async function findVersion(catalogId: number, versionId: number) {
+  const version = await CatalogVersion.findOne({ where: { id: versionId, catalogId } });
+  if (!version) throw notFound('Versi katalog tidak ditemukan');
+  return version;
+}
+
+export async function getPreview(catalogId: number, versionId: number): Promise<ViewerDocument> {
+  const [{ title }, version] = await Promise.all([getAdminCatalog(catalogId), findVersion(catalogId, versionId)]);
+  if (version.processStatus !== 'ready') throw notFound('Versi ini belum selesai diproses');
+  const base = adminFile(catalogId, versionId);
+  return {
+    title: `${title} (${version.versionLabel})`,
+    fileUrl: `${base}/file.pdf`,
+    thumbUrl: `${base}/thumbs/{page}.webp`,
+    searchPath: `/admin/catalogs/${catalogId}/versions/${versionId}/search`,
+    pageCount: version.pageCount!,
+    fileSize: Number(version.fileSize),
+    textStatus: version.textStatus!,
+    downloadUrl: null,
+  };
+}
+
+export const searchAdminVersion = async (catalogId: number, versionId: number, q: string) =>
+  searchVersion((await findVersion(catalogId, versionId)).id, q);

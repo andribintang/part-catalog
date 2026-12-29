@@ -12,13 +12,13 @@ export default defineConfig({
   timeout: 20_000,
   forbidOnly: !!process.env.CI,
   reporter: 'list',
-  use: { baseURL: `http://localhost:${PORT}`, screenshot: 'only-on-failure', locale: 'id-ID', ...(CHANNEL && { channel: CHANNEL }) },
+  use: { actionTimeout: 8_000, baseURL: `http://localhost:${PORT}`, screenshot: 'only-on-failure', locale: 'id-ID', ...(CHANNEL && { channel: CHANNEL }) },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
-    command: 'npx tsx tests/e2e/prepare.ts && node apps/api/dist/server.js',
+    command: 'npx tsx tests/e2e/prepare.ts && npx concurrently -k "node apps/api/dist/worker.js" "node apps/api/dist/server.js"',
     url: `http://localhost:${PORT}/health`,
     env: { NODE_ENV: 'production', PORT: String(PORT), DB_NAME, STORAGE_DIR: 'storage/e2e', APP_ORIGIN: `http://localhost:${PORT}` },
   },

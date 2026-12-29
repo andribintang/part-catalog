@@ -14,6 +14,7 @@ import { sequelize } from '../../database/connection.ts';
 import { MotorcycleVariant } from '../../database/models.ts';
 import { notFound } from '../../middleware/errors.ts';
 import { photoUrls } from '../../services/images.ts';
+import { publicCatalogsOfModel } from '../catalogs/queries.ts';
 import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
 
 const select = <T extends object>(sql: string, replacements: Record<string, unknown> = {}) =>
@@ -143,5 +144,6 @@ export async function getPublicModel(slug: string): Promise<ModelDetail> {
     { slug },
   );
   if (!row) throw notFound('Model motor tidak ditemukan');
-  return { ...present(row), variants: await variantsOf(row.id, true) };
+  const [variants, catalogs] = await Promise.all([variantsOf(row.id, true), publicCatalogsOfModel(row.id)]);
+  return { ...present(row), variants, catalogs };
 }

@@ -1,0 +1,22 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { logger } from './config/logger.ts';
+import { sequelize } from './database/connection.ts';
+import { handlers } from './jobs/handlers.ts';
+import { processNextJob, requeueInterrupted } from './jobs/queue.ts';
+
+// Jalankan tepat satu worker (lihat requeueInterrupted).
+const IDLE_MS = 2000;
+let running = true;
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => (running = false));
+
+await requeueInterrupted();
+logger.info('Worker siap');
+while (running) {
+  try {
+    if (!(await processNextJob(handlers))) await sleep(IDLE_MS);
+  } catch (error) {
+    logger.error({ err: error }, 'Worker tidak dapat mengambil tugas');
+    await sleep(IDLE_MS * 5);
+  }
+}
+await sequelize.close();

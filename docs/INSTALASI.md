@@ -4,11 +4,14 @@
 
 - Node.js 24 LTS (minimal 22.13)
 - MySQL **8.4**. MariaDB tidak didukung karena tidak memiliki parser ngram untuk pencarian.
+- `qpdf` dan `poppler-utils`, untuk memproses PDF katalog
+- `ocrmypdf` dan `tesseract-ocr-ind`, opsional, agar katalog hasil scan bisa dicari
 - Docker, opsional, untuk menjalankan MySQL di komputer pengembang
 
 ## Menjalankan di komputer sendiri
 
 ```bash
+sudo apt-get install qpdf poppler-utils ocrmypdf tesseract-ocr-ind
 npm ci
 cp .env.example .env
 docker compose up -d
@@ -28,14 +31,17 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 | `APP_ORIGIN` | Alamat situs yang dibuka pengguna. Permintaan dari alamat lain ditolak. Wajib `https://` di production |
 | `TRUST_PROXY` | Jumlah reverse proxy di depan aplikasi. Isi `1` bila memakai Nginx; bila salah, pembatasan percobaan login tidak akurat |
 | `STORAGE_DIR` | Tempat foto dan PDF, default `storage` di folder proyek. Wajib ikut di-backup bersama database |
+| `UPLOAD_MAX_MB` | Batas ukuran PDF katalog, default 200 |
+| `X_ACCEL` | `true` agar Nginx yang mengirim file PDF. Aktifkan hanya bila lokasi internal `/_storage/` sudah dibuat |
 | `DB_*` | Koneksi MySQL |
 
 ## Perintah
 
 | Perintah | Kegunaan |
 |---|---|
-| `npm run dev` | API dan web dengan muat ulang otomatis |
+| `npm run dev` | API, worker, dan web dengan muat ulang otomatis |
 | `npm run build`, `npm start` | Build dan jalankan versi production; API juga menyajikan web |
+| `npm run start:worker` | Worker production yang memproses PDF. Jalankan tepat satu, di samping `npm start` |
 | `npm run db:migrate` | Terapkan migrasi baru dan samakan role. Aman diulang |
 | `npm run lint`, `npm run typecheck` | Pemeriksaan kode |
 | `npm test` | Tes API. Membuat ulang database `part_katalog_test` |
@@ -46,6 +52,7 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 - **Migrasi:** jangan mengubah berkas yang sudah dirilis. Tambahkan berkas baru di `apps/api/src/database/migrations/`. MySQL tidak bisa membatalkan perubahan tabel, jadi backup dahulu di production.
 - **Role dan permission:** didefinisikan di `packages/shared/src/permissions.ts`, lalu jalankan `npm run db:migrate`.
 - **Service worker** hanya aktif pada hasil build, tidak pada `npm run dev`.
+- **PDF** yang diunggah diproses worker, bukan API. Bila versi katalog lama berstatus "Sedang diproses", periksa apakah worker berjalan.
 - **Pembatasan percobaan login** disimpan di memori, jadi jalankan satu proses API. Bila nanti perlu beberapa proses, penyimpanannya harus dipindah ke tempat bersama.
 
 Panduan deployment VPS (Nginx, PM2, SSL, backup) dibuat di Phase 5.

@@ -4,6 +4,7 @@ dist/
 .env.*
 !.env.example
 storage/
+apps/web/public/pdfjs/
 coverage/
 *.log
 test-results/

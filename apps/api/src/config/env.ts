@@ -25,6 +25,9 @@ const schema = z.object({
     .min(1)
     .default('storage')
     .transform((dir) => resolve(ROOT, dir)),
+  UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(2000).default(200),
+  /** Serahkan pengiriman file ke Nginx lewat X-Accel-Redirect (lokasi internal /_storage/). */
+  X_ACCEL: z.stringbool().default(false),
   DB_HOST: z.string().default('127.0.0.1'),
   DB_PORT: z.coerce.number().int().default(3306),
   DB_NAME: z.string().min(1),

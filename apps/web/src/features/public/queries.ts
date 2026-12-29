@@ -1,4 +1,4 @@
-import type { CategoryRow, ModelDetail, ModelSummary, PublicConfig } from '@pkh/shared';
+import type { CatalogDetail, CatalogSummary, CategoryRow, ModelDetail, ModelSummary, PublicConfig } from '@pkh/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api.ts';
 
@@ -19,3 +19,8 @@ export function useModels(params: Record<string, string | number | undefined>, e
 }
 export const useModel = (slug: string) =>
   useQuery({ queryKey: ['model', slug], queryFn: () => api.get<ModelDetail>(`/models/${encodeURIComponent(slug)}`) });
+
+export const useLatestCatalogs = (limit: number) =>
+  useQuery({ queryKey: ['catalogs', limit], queryFn: () => api.page<CatalogSummary>(`/catalogs?limit=${limit}`) });
+export const useCatalog = (slug: string) =>
+  useQuery({ queryKey: ['catalog', slug], queryFn: () => api.get<CatalogDetail>(`/catalogs/${encodeURIComponent(slug)}`) });

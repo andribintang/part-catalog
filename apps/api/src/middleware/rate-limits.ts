@@ -14,7 +14,13 @@ const limiter = (options: Partial<Options>) =>
   });
 
 export const createLimiters = () => ({
-  api: limiter({ windowMs: MINUTE, limit: 300 }),
+  api: limiter({
+    windowMs: MINUTE,
+    limit: 300,
+    // Pratinjau admin memuat banyak potongan PDF; endpoint-nya sudah wajib login.
+    skip: (req) => /^\/admin\/catalogs\/\d+\/versions\/\d+\/(file\.pdf|thumbs\/)/.test(req.path),
+  }),
+  files: limiter({ windowMs: MINUTE, limit: 3000 }),
   credentials: [
     limiter({ windowMs: 15 * MINUTE, limit: 10, skipSuccessfulRequests: true }),
     // Menahan tebakan ke satu akun dari banyak IP. Ambang lebih longgar agar

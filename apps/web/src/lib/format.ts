@@ -8,4 +8,6 @@ export const formatDateTime = (v: string) => `${dateTime.format(new Date(v))} WI
 export const formatYears = (start: number | null, end: number | null) =>
   start === null ? null : end === null ? `${start} sampai sekarang` : start === end ? `${start}` : `${start} sampai ${end}`;
 export const formatCc = (cc: number | null) => (cc === null ? null : `${number.format(cc)} cc`);
+export const formatSize = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${number.format(Math.round(bytes / 104857.6) / 10)} MB`;
 export const formatNumber = (v: number) => number.format(v);

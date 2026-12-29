@@ -1,6 +1,6 @@
 {
   "name": "part-katalog-honda",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,9 +11,10 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "concurrently -k -n api,web -c blue,red \"npm run dev -w @pkh/api\" \"npm run dev -w @pkh/web\"",
+    "dev": "concurrently -k -n api,worker,web -c blue,green,red \"npm run dev -w @pkh/api\" \"npm run dev:worker -w @pkh/api\" \"npm run dev -w @pkh/web\"",
     "build": "npm run build -w @pkh/web && npm run build -w @pkh/api",
     "start": "npm run start -w @pkh/api",
+    "start:worker": "npm run start:worker -w @pkh/api",
     "db:migrate": "npm run migrate -w @pkh/api",
     "admin:create": "npm run admin:create -w @pkh/api --",
     "lint": "eslint .",

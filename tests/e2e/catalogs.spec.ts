@@ -1,0 +1,127 @@
+import { readFileSync } from 'node:fs';
+import { type Page, expect, test } from '@playwright/test';
+import { makePdf } from '../../apps/api/test/pdf.ts';
+import { ADMIN, E2E_PASSWORD } from './accounts.ts';
+
+// Judul, teks, dan nomor di sini rekaan khusus tes.
+const PAGES = Array.from({ length: 30 }, (_, i) =>
+  i === 19 ? 'Tabel komponen rekaan\nUJI-000-A20 KAMPAS CONTOH' : `Halaman contoh rekaan nomor ${i + 1}`,
+);
+
+/** Memastikan kanvas benar-benar berisi gambar, bukan hanya ada. */
+const inkOnPage = (page: Page, n: number) =>
+  page.evaluate((n) => {
+    const canvas = document.querySelector<HTMLCanvasElement>(`.page[data-page-number="${n}"] canvas`);
+    if (!canvas?.width) return 0;
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    let dark = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i]! < 100 && data[i + 3]! > 0) dark++;
+    return dark;
+  }, n);
+
+const jpegSize = (file: Buffer) => {
+  for (let i = 2; i < file.length; ) {
+    const marker = file[i + 1]!;
+    if (marker >= 0xc0 && marker <= 0xc2) return { height: file.readUInt16BE(i + 5), width: file.readUInt16BE(i + 7) };
+    i += 2 + file.readUInt16BE(i + 2);
+  }
+  throw new Error('Bukan JPEG');
+};
+
+test('katalog dari unggah PDF sampai dibaca dan dibagikan', async ({ page, isMobile }, info) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(e.message));
+  const unique = `${info.project.name}${info.repeatEachIndex}`;
+  const model = `Motor Katalog ${unique}`;
+  const title = `Katalog Uji ${unique}`;
+
+  await page.goto('/admin/motor/baru');
+  await page.getByLabel('Email').fill(ADMIN.email);
+  await page.getByLabel('Kata sandi').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Masuk' }).click();
+  await page.getByLabel('Nama model').fill(model);
+  await page.getByLabel('Kategori').selectOption({ label: 'Matic' });
+  await page.getByRole('button', { name: 'Simpan dan lanjutkan' }).click();
+  await expect(page.getByRole('heading', { name: model, level: 1 })).toBeVisible();
+
+  await page.goto('/admin/katalog');
+  await page.getByRole('link', { name: 'Tambah katalog' }).click();
+  await page.getByLabel('Judul katalog').fill(title);
+  await page.getByLabel('Model motor').selectOption({ label: model });
+  await page.getByRole('button', { name: 'Simpan dan lanjutkan' }).click();
+  await expect(page.getByRole('button', { name: 'Publikasikan' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Unggah PDF' }).click();
+  const upload = page.getByRole('dialog');
+  await upload.getByLabel('File PDF').setInputFiles({ name: 'uji.pdf', mimeType: 'application/pdf', buffer: makePdf(PAGES) });
+  await upload.getByRole('button', { name: 'Unggah' }).click();
+  await expect(page.getByText('30 halaman')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'Pratinjau' }).click();
+  await expect.poll(() => inkOnPage(page, 1)).toBeGreaterThan(50);
+  await page.getByRole('link', { name: 'Kembali' }).click();
+  await page.getByRole('button', { name: 'Publikasikan' }).click();
+  await page.getByRole('link', { name: 'Buka halaman publik' }).click();
+
+  // Membaca
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect.poll(() => inkOnPage(page, 1)).toBeGreaterThan(50);
+  const number = page.getByLabel('Nomor halaman');
+  await number.fill('12');
+  await number.press('Enter');
+  await expect.poll(() => inkOnPage(page, 12)).toBeGreaterThan(50);
+  await expect(page).toHaveURL(/hal=12$/);
+  await page.reload();
+  await expect(number).toHaveValue('12');
+  expect(await page.locator('.page canvas').count()).toBeLessThan(15);
+
+  // Mencari
+  await page.getByRole('button', { name: 'Cari di katalog' }).click();
+  await page.getByLabel('Kata atau Part Number').fill('uji000a20');
+  await page.getByRole('button', { name: 'Cari', exact: true }).click();
+  await page.getByRole('button', { name: /Halaman 20/ }).click();
+  await expect(number).toHaveValue('20');
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get('pdf-search')?.size ?? 0)).toBe(1);
+
+  // Zoom
+  const width = () => page.locator('.page[data-page-number="20"]').evaluate((e) => e.getBoundingClientRect().width);
+  const before = await width();
+  await page.getByRole('button', { name: 'Perbesar' }).click();
+  await expect.poll(width).toBeGreaterThan(before);
+  await page.getByRole('button', { name: 'Sesuaikan lebar' }).click();
+  await expect.poll(async () => Math.abs((await width()) - before)).toBeLessThan(3);
+  await expect(number).toHaveValue('20');
+
+  // Membagikan JPG
+  await page.getByRole('button', { name: 'JPG' }).click();
+  const share = page.getByRole('dialog');
+  const save = async () => {
+    const [file] = await Promise.all([page.waitForEvent('download'), share.getByRole('link', { name: 'Unduh JPG' }).click()]);
+    return { name: file.suggestedFilename(), ...jpegSize(readFileSync(await file.path())) };
+  };
+  const full = await save();
+  expect(full.name).toMatch(/-hal-20\.jpg$/);
+  expect(full.height).toBe(2400);
+  await share.getByRole('button', { name: 'Pilih area saja' }).click();
+  const box = (await share.getByTestId('crop-area').boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.width * 0.3, { steps: 4 });
+  await page.mouse.up();
+  await share.getByRole('button', { name: 'Pakai area ini' }).click();
+  const crop = await save();
+  expect(crop.width).toBe(2400);
+  expect(crop.height).toBeLessThan(1500);
+  await page.keyboard.press('Escape');
+
+  // Daftar halaman dan jalan kembali ke model
+  await page.getByRole('button', { name: 'Semua halaman' }).click();
+  await page.getByRole('button', { name: 'Halaman 21', exact: true }).click();
+  await expect(number).toHaveValue('21');
+  if (isMobile) await expect(page.getByRole('complementary')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Kembali' }).click();
+  await expect(page.getByRole('link', { name: title })).toBeVisible();
+  // 401 pertama berasal dari pemeriksaan sesi sebelum login.
+  expect(errors.filter((e) => !e.includes('401'))).toEqual([]);
+});

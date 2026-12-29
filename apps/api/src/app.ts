@@ -15,6 +15,7 @@ import { requireSameOrigin } from './middleware/origin.ts';
 import { createLimiters } from './middleware/rate-limits.ts';
 import { activityRoutes } from './modules/activity/routes.ts';
 import { authRoutes } from './modules/auth/routes.ts';
+import { catalogAdminRoutes, catalogFileRoutes, catalogPublicRoutes } from './modules/catalogs/routes.ts';
 import { motorcycleAdminRoutes, motorcyclePublicRoutes } from './modules/motorcycles/routes.ts';
 import { overviewRoutes } from './modules/overview/routes.ts';
 import { publicRoutes } from './modules/public/routes.ts';
@@ -33,7 +34,8 @@ export function createApp() {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'"],
+          // wasm-unsafe-eval: dekoder gambar PDF.js (JPEG 2000, JBIG2) untuk katalog hasil scan.
+          scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
           styleSrc: ["'self'"],
           imgSrc: ["'self'", 'data:', 'blob:'],
           fontSrc: ["'self'"],
@@ -63,6 +65,7 @@ export function createApp() {
     .use('/overview', overviewRoutes)
     .use('/users', userRoutes)
     .use('/activity-logs', activityRoutes)
+    .use('/catalogs', catalogAdminRoutes)
     .use(motorcycleAdminRoutes);
 
   const api = Router()
@@ -78,6 +81,7 @@ export function createApp() {
     })
     .use(publicRoutes)
     .use(motorcyclePublicRoutes)
+    .use(catalogPublicRoutes)
     .use(['/auth', '/admin'], (_req, res, next) => {
       res.set('Cache-Control', 'no-store');
       next();
@@ -86,6 +90,7 @@ export function createApp() {
     .use('/admin', admin)
     .use(apiNotFound);
 
+  app.use('/api/v1/files', limiters.files, catalogFileRoutes, apiNotFound);
   app.use('/api/v1', api);
   app.use('/api', apiNotFound);
 
@@ -96,6 +101,7 @@ export function createApp() {
   );
 
   if (existsSync(WEB_DIST)) {
+    app.use('/pdfjs', express.static(join(WEB_DIST, 'pdfjs'), { immutable: true, maxAge: '1y', fallthrough: false }));
     app.use('/assets', express.static(join(WEB_DIST, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
     app.use(express.static(WEB_DIST, { index: false, cacheControl: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
     app.get('/{*path}', (_req, res) => {
