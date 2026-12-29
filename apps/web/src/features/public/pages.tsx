@@ -1,13 +1,16 @@
 import { BookOpen, Bookmark, SearchX, Tag, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { SearchForm } from '../../components/search-form.tsx';
 import { buttonClass } from '../../components/ui/button.tsx';
+import { Pagination } from '../../components/ui/pagination.tsx';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
 import { formatDate } from '../../lib/format.ts';
 import { useTitle } from '../../lib/use-title.ts';
 import { CategoryGrid } from './categories.tsx';
 import { InstallCard } from './install-card.tsx';
-import { useCategories, useConfig } from './queries.ts';
+import { ModelBrowser, ModelGrid } from './models.tsx';
+import { useCategories, useConfig, useModels } from './queries.ts';
 
 const BrowseLink = () => (
   <Link to="/katalog" className={buttonClass('secondary')}>
@@ -18,6 +21,7 @@ const BrowseLink = () => (
 export function HomePage() {
   useTitle();
   const { data: config } = useConfig();
+  const { data: newest } = useModels({ sort: 'newest', limit: 6 });
   const updated = (value: string | null | undefined) => (value ? `Diperbarui ${formatDate(value)}` : 'Belum ada data');
   return (
     <div className="space-y-10">
@@ -50,6 +54,13 @@ export function HomePage() {
         <CategoryGrid />
       </section>
 
+      {!!newest?.data.length && (
+        <section>
+          <h2 className="mb-4 text-xl font-bold tracking-tight">Model terbaru</h2>
+          <ModelGrid models={newest.data} />
+        </section>
+      )}
+
       <InstallCard />
     </div>
   );
@@ -76,28 +87,51 @@ export function CategoryPage() {
   return (
     <>
       <PageHeader title={category.name} />
-      <EmptyState icon={BookOpen} title="Belum ada model" action={<BrowseLink />}>
-        Model motor untuk kategori ini belum ditambahkan.
-      </EmptyState>
+      {category.modelCount ? (
+        <ModelBrowser key={category.slug} category={category.slug} />
+      ) : (
+        <EmptyState icon={BookOpen} title="Belum ada model" action={<BrowseLink />}>
+          Model motor untuk kategori ini belum ditambahkan.
+        </EmptyState>
+      )}
     </>
+  );
+}
+
+function SearchResults({ q }: { q: string }) {
+  const [page, setPage] = useState(1);
+  const { data, error, refetch } = useModels({ q, page });
+  if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
+  if (!data) return <Skeleton className="h-48" />;
+  return (
+    <div className="space-y-8">
+      {data.data.length > 0 ? (
+        <section>
+          <h2 className="mb-4 text-lg font-bold">Model motor</h2>
+          <ModelGrid models={data.data} />
+          <Pagination meta={data.meta} onPage={setPage} />
+        </section>
+      ) : (
+        <EmptyState icon={SearchX} title={`Tidak ada model yang cocok dengan "${q}"`} action={<BrowseLink />} />
+      )}
+      <p className="text-sm text-muted">
+        Pencarian Part Number dan nama part belum tersedia karena data spare part belum dimuat ke aplikasi.
+      </p>
+    </div>
   );
 }
 
 export function SearchPage() {
   const [params] = useSearchParams();
-  const q = params.get('q')?.trim() ?? '';
+  const q = params.get('q')?.trim().slice(0, 100) ?? '';
   useTitle(q ? `Cari "${q}"` : 'Cari');
   return (
     <>
-      <PageHeader title="Cari part" />
+      <PageHeader title="Cari" />
       <div className="mb-6 max-w-2xl">
         <SearchForm large defaultValue={q} autoFocus={!q} />
       </div>
-      {q && (
-        <EmptyState icon={SearchX} title="Data part belum tersedia" action={<BrowseLink />}>
-          Pencarian "{q}" belum bisa diproses karena data spare part belum dimuat ke aplikasi.
-        </EmptyState>
-      )}
+      {q && <SearchResults key={q} q={q} />}
     </>
   );
 }

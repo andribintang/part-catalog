@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4100;
+// Contoh: E2E_CHANNEL=chrome memakai Google Chrome yang sudah terpasang (dipakai di CI).
+const CHANNEL = process.env.E2E_CHANNEL;
 const DB_NAME = 'part_katalog_e2e_test';
 
 // Menguji hasil build production, karena service worker hanya aktif di sana.
@@ -10,7 +12,7 @@ export default defineConfig({
   timeout: 20_000,
   forbidOnly: !!process.env.CI,
   reporter: 'list',
-  use: { baseURL: `http://localhost:${PORT}`, screenshot: 'only-on-failure', locale: 'id-ID' },
+  use: { baseURL: `http://localhost:${PORT}`, screenshot: 'only-on-failure', locale: 'id-ID', ...(CHANNEL && { channel: CHANNEL }) },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
@@ -18,6 +20,6 @@ export default defineConfig({
   webServer: {
     command: 'npx tsx tests/e2e/prepare.ts && node apps/api/dist/server.js',
     url: `http://localhost:${PORT}/health`,
-    env: { NODE_ENV: 'production', PORT: String(PORT), DB_NAME, APP_ORIGIN: `http://localhost:${PORT}` },
+    env: { NODE_ENV: 'production', PORT: String(PORT), DB_NAME, STORAGE_DIR: 'storage/e2e', APP_ORIGIN: `http://localhost:${PORT}` },
   },
 });

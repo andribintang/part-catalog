@@ -120,6 +120,87 @@ SystemSetting.init(
   { sequelize, tableName: 'system_settings' },
 );
 
+export class MotorcycleCategory extends Model<
+  InferAttributes<MotorcycleCategory>,
+  InferCreationAttributes<MotorcycleCategory>
+> {
+  declare id: CreationOptional<number>;
+  declare name: string;
+  declare slug: string;
+  declare sortOrder: number;
+  declare isActive: boolean;
+}
+MotorcycleCategory.init(
+  {
+    id,
+    name: DataTypes.STRING(80),
+    slug: DataTypes.STRING(100),
+    sortOrder: DataTypes.SMALLINT.UNSIGNED,
+    isActive: DataTypes.BOOLEAN,
+  },
+  { sequelize, tableName: 'motorcycle_categories' },
+);
+
+export class MotorcycleModel extends Model<InferAttributes<MotorcycleModel>, InferCreationAttributes<MotorcycleModel>> {
+  declare id: CreationOptional<number>;
+  declare categoryId: ForeignKey<number>;
+  declare name: string;
+  declare slug: string;
+  declare modelCode: string | null;
+  declare engineCc: number | null;
+  declare yearStart: number | null;
+  declare yearEnd: number | null;
+  declare photoPath: CreationOptional<string | null>;
+  declare isActive: boolean;
+}
+MotorcycleModel.init(
+  {
+    id,
+    categoryId: DataTypes.INTEGER.UNSIGNED,
+    name: DataTypes.STRING(120),
+    slug: DataTypes.STRING(140),
+    modelCode: DataTypes.STRING(40),
+    engineCc: {
+      type: DataTypes.DECIMAL(6, 1),
+      // MySQL mengirim DECIMAL sebagai teks.
+      get() {
+        const value = this.getDataValue('engineCc');
+        return value === null ? null : Number(value);
+      },
+    },
+    yearStart: DataTypes.SMALLINT.UNSIGNED,
+    yearEnd: DataTypes.SMALLINT.UNSIGNED,
+    photoPath: DataTypes.STRING(255),
+    isActive: DataTypes.BOOLEAN,
+  },
+  { sequelize, tableName: 'motorcycle_models' },
+);
+
+export class MotorcycleVariant extends Model<
+  InferAttributes<MotorcycleVariant>,
+  InferCreationAttributes<MotorcycleVariant>
+> {
+  declare id: CreationOptional<number>;
+  declare modelId: ForeignKey<number>;
+  declare name: string;
+  declare variantCode: string | null;
+  declare yearStart: number | null;
+  declare yearEnd: number | null;
+  declare isActive: boolean;
+}
+MotorcycleVariant.init(
+  {
+    id,
+    modelId: DataTypes.INTEGER.UNSIGNED,
+    name: DataTypes.STRING(120),
+    variantCode: DataTypes.STRING(40),
+    yearStart: DataTypes.SMALLINT.UNSIGNED,
+    yearEnd: DataTypes.SMALLINT.UNSIGNED,
+    isActive: DataTypes.BOOLEAN,
+  },
+  { sequelize, tableName: 'motorcycle_variants' },
+);
+
 const rolePermission = {
   through: 'role_permissions',
   timestamps: false,

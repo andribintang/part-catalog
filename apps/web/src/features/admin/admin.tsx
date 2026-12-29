@@ -4,6 +4,9 @@ import { AccountPage } from './account.tsx';
 import { ActivityPage } from './activity.tsx';
 import { LoginPage } from './auth-pages.tsx';
 import { AdminLayout, RequirePermission } from './layout.tsx';
+import { CategoriesPage } from './motorcycles/categories.tsx';
+import { ModelEditPage, NewModelPage } from './motorcycles/model-edit.tsx';
+import { ModelsPage } from './motorcycles/models.tsx';
 import { OverviewPage } from './overview.tsx';
 import { UsersPage } from './users.tsx';
 
@@ -16,6 +19,16 @@ export const adminRoutes: RouteObject[] = [
       { element: <RequirePermission permission="dashboard.view" />, children: [{ index: true, element: <OverviewPage /> }] },
       { element: <RequirePermission permission="users.manage" />, children: [{ path: 'pengguna', element: <UsersPage /> }] },
       { element: <RequirePermission permission="logs.view" />, children: [{ path: 'aktivitas', element: <ActivityPage /> }] },
+      {
+        path: 'motor',
+        element: <RequirePermission permission="models.view" />,
+        children: [
+          { index: true, element: <ModelsPage /> },
+          { path: 'kategori', element: <CategoriesPage /> },
+          { path: ':id', element: <ModelEditPage /> },
+          { element: <RequirePermission permission="models.create" />, children: [{ path: 'baru', element: <NewModelPage /> }] },
+        ],
+      },
       { path: 'akun', element: <AccountPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

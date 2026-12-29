@@ -15,6 +15,7 @@ import { requireSameOrigin } from './middleware/origin.ts';
 import { createLimiters } from './middleware/rate-limits.ts';
 import { activityRoutes } from './modules/activity/routes.ts';
 import { authRoutes } from './modules/auth/routes.ts';
+import { motorcycleAdminRoutes, motorcyclePublicRoutes } from './modules/motorcycles/routes.ts';
 import { overviewRoutes } from './modules/overview/routes.ts';
 import { publicRoutes } from './modules/public/routes.ts';
 import { userRoutes } from './modules/users/routes.ts';
@@ -61,7 +62,8 @@ export function createApp() {
     .use(requireLogin)
     .use('/overview', overviewRoutes)
     .use('/users', userRoutes)
-    .use('/activity-logs', activityRoutes);
+    .use('/activity-logs', activityRoutes)
+    .use(motorcycleAdminRoutes);
 
   const api = Router()
     .use(pinoHttp({ logger }))
@@ -75,6 +77,7 @@ export function createApp() {
       next();
     })
     .use(publicRoutes)
+    .use(motorcyclePublicRoutes)
     .use(['/auth', '/admin'], (_req, res, next) => {
       res.set('Cache-Control', 'no-store');
       next();
@@ -85,6 +88,12 @@ export function createApp() {
 
   app.use('/api/v1', api);
   app.use('/api', apiNotFound);
+
+  // Nama gambar memuat ID acak dan isinya tidak pernah berubah, jadi aman dicache selamanya.
+  app.use(
+    '/media',
+    express.static(join(env.STORAGE_DIR, 'images'), { immutable: true, maxAge: '1y', index: false, fallthrough: false }),
+  );
 
   if (existsSync(WEB_DIST)) {
     app.use('/assets', express.static(join(WEB_DIST, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));

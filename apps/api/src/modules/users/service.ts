@@ -7,7 +7,7 @@ import { sequelize } from '../../database/connection.ts';
 import { Role, User } from '../../database/models.ts';
 import { AppError, notFound } from '../../middleware/errors.ts';
 import { logActivity } from '../../services/activity.ts';
-import { offsetOf, pageMeta } from '../../services/pagination.ts';
+import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
 import { hashPassword, temporaryPassword } from '../../services/passwords.ts';
 import { revokeSessions } from '../auth/sessions.ts';
 
@@ -43,7 +43,7 @@ async function load(id: number, transaction: Transaction) {
 }
 
 export async function listUsers(query: z.infer<typeof userListQuerySchema>) {
-  const term = `%${query.q.replace(/[\\%_]/g, '\\$&')}%`;
+  const term = likePattern(query.q);
   const where: WhereOptions<User> = query.q
     ? { [Op.or]: [{ name: { [Op.like]: term } }, { email: { [Op.like]: term } }] }
     : {};

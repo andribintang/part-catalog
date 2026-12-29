@@ -1,6 +1,7 @@
 import type { ApiErrorBody } from '@pkh/shared';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
-import { UniqueConstraintError } from 'sequelize';
+import { MulterError } from 'multer';
+import { ForeignKeyConstraintError, UniqueConstraintError } from 'sequelize';
 import { ZodError } from 'zod';
 import { logger } from '../config/logger.ts';
 
@@ -29,6 +30,14 @@ function toAppError(err: unknown): AppError | null {
     return new AppError(422, 'VALIDATION', Object.values(fields)[0] ?? 'Data tidak valid', fields);
   }
   if (err instanceof UniqueConstraintError) return new AppError(409, 'CONFLICT', 'Data yang sama sudah ada');
+  if (err instanceof ForeignKeyConstraintError) {
+    return new AppError(409, 'IN_USE', 'Data masih dipakai oleh data lain, jadi tidak bisa dihapus. Nonaktifkan saja.');
+  }
+  if (err instanceof MulterError) {
+    return err.code === 'LIMIT_FILE_SIZE'
+      ? new AppError(413, 'FILE_TOO_LARGE', 'Ukuran file melebihi batas')
+      : new AppError(400, 'BAD_UPLOAD', 'File tidak dapat diterima');
+  }
   // Galat dari parser body Express (JSON rusak, terlalu besar) membawa status 4xx.
   const status = (err as { status?: unknown } | null)?.status;
   if (typeof status === 'number' && status >= 400 && status < 500) {

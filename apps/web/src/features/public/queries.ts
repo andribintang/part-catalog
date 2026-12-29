@@ -1,7 +1,21 @@
-import type { CategoryRow, PublicConfig } from '@pkh/shared';
-import { useQuery } from '@tanstack/react-query';
+import type { CategoryRow, ModelDetail, ModelSummary, PublicConfig } from '@pkh/shared';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api.ts';
 
 export const useConfig = () => useQuery({ queryKey: ['config'], queryFn: () => api.get<PublicConfig>('/config') });
 export const useCategories = () =>
   useQuery({ queryKey: ['categories'], queryFn: () => api.get<CategoryRow[]>('/categories') });
+
+/** Parameter kosong tidak dikirim, supaya URL (dan kunci cache) tetap ringkas. */
+export function useModels(params: Record<string, string | number | undefined>, enabled = true) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value) query.set(key, String(value));
+  return useQuery({
+    queryKey: ['models', query.toString()],
+    queryFn: () => api.page<ModelSummary>(`/models?${query}`),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+export const useModel = (slug: string) =>
+  useQuery({ queryKey: ['model', slug], queryFn: () => api.get<ModelDetail>(`/models/${encodeURIComponent(slug)}`) });

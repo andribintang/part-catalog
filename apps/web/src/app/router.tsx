@@ -3,6 +3,7 @@ import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'rea
 import { ErrorState } from '../components/ui/surface.tsx';
 import { PublicLayout } from '../features/public/layout.tsx';
 import { AboutPage, CatalogPage, CategoryPage, HomePage, NotFoundPage, PricesPage, SavedPage, SearchPage } from '../features/public/pages.tsx';
+import { ModelPage } from '../features/public/models.tsx';
 import { ApiError } from '../lib/api.ts';
 import { applyPendingUpdate } from '../lib/service-worker.ts';
 
@@ -42,6 +43,7 @@ export const router = createBrowserRouter(
           { index: true, element: <HomePage /> },
           { path: 'katalog', element: <CatalogPage /> },
           { path: 'katalog/:kategori', element: <CategoryPage /> },
+          { path: 'motor/:model', element: <ModelPage /> },
           { path: 'cari', element: <SearchPage /> },
           { path: 'harga', element: <PricesPage /> },
           { path: 'tersimpan', element: <SavedPage /> },

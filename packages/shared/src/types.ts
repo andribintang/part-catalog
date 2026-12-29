@@ -62,3 +62,42 @@ export interface CategoryRow {
   slug: string;
   modelCount: number;
 }
+
+/** URL foto dalam dua ukuran, atau null bila belum ada foto. */
+export type Photo = { small: string; large: string } | null;
+
+export interface AdminCategory {
+  id: number;
+  name: string;
+  slug: string;
+  sortOrder: number;
+  isActive: boolean;
+  modelCount: number;
+}
+
+export interface ModelSummary {
+  id: number;
+  name: string;
+  slug: string;
+  modelCode: string | null;
+  engineCc: number | null;
+  yearStart: number | null;
+  yearEnd: number | null;
+  photo: Photo;
+  category: { id: number; name: string; slug: string };
+  variantCount: number;
+  catalogCount: number;
+}
+
+export interface Variant {
+  id: number;
+  name: string;
+  variantCode: string | null;
+  yearStart: number | null;
+  yearEnd: number | null;
+  isActive: boolean;
+}
+
+export type AdminModel = ModelSummary & { isActive: boolean };
+export type AdminModelDetail = AdminModel & { variants: Variant[] };
+export type ModelDetail = ModelSummary & { variants: Variant[] };

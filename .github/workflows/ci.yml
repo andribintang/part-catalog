@@ -37,5 +37,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      # Memakai Chrome bawaan runner; mengunduh Chromium pernah macet di sini.
       - run: npm run test:e2e
+        timeout-minutes: 5
+        env:
+          E2E_CHANNEL: chrome

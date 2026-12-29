@@ -27,6 +27,7 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 | `PORT` | Port API, default 4000 |
 | `APP_ORIGIN` | Alamat situs yang dibuka pengguna. Permintaan dari alamat lain ditolak. Wajib `https://` di production |
 | `TRUST_PROXY` | Jumlah reverse proxy di depan aplikasi. Isi `1` bila memakai Nginx; bila salah, pembatasan percobaan login tidak akurat |
+| `STORAGE_DIR` | Tempat foto dan PDF, default `storage` di folder proyek. Wajib ikut di-backup bersama database |
 | `DB_*` | Koneksi MySQL |
 
 ## Perintah

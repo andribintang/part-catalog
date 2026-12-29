@@ -5,4 +5,7 @@ const number = new Intl.NumberFormat('id-ID');
 
 export const formatDate = (v: string) => date.format(new Date(v));
 export const formatDateTime = (v: string) => `${dateTime.format(new Date(v))} WIB`;
+export const formatYears = (start: number | null, end: number | null) =>
+  start === null ? null : end === null ? `${start} sampai sekarang` : start === end ? `${start}` : `${start} sampai ${end}`;
+export const formatCc = (cc: number | null) => (cc === null ? null : `${number.format(cc)} cc`);
 export const formatNumber = (v: number) => number.format(v);

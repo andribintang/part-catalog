@@ -19,7 +19,7 @@ interface Item {
 // Item tanpa `to` belum dibangun: ditampilkan sebagai "Segera", bukan tautan kosong.
 const NAV: Item[] = [
   { to: '/admin', label: 'Ringkasan', icon: LayoutDashboard, permission: 'dashboard.view' },
-  { label: 'Model motor', icon: Bike, permission: 'models.view' },
+  { to: '/admin/motor', label: 'Model motor', icon: Bike, permission: 'models.view' },
   { label: 'Katalog PDF', icon: BookOpen, permission: 'catalogs.view' },
   { label: 'Data part', icon: Cog, permission: 'parts.view' },
   { label: 'Daftar harga', icon: Tag, permission: 'prices.view' },

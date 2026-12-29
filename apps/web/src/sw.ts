@@ -2,7 +2,7 @@ import { clientsClaim } from 'workbox-core';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { type PrecacheEntry, cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
-import { NetworkFirst } from 'workbox-strategies';
+import { CacheFirst, NetworkFirst } from 'workbox-strategies';
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | PrecacheEntry)[] };
 
@@ -26,6 +26,12 @@ registerRoute(
 );
 
 precacheAndRoute(self.__WB_MANIFEST);
+
+// Nama gambar berganti setiap kali fotonya diganti, jadi salinan di cache tidak pernah usang.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/media/'),
+  new CacheFirst({ cacheName: 'images', plugins: [new ExpirationPlugin({ maxEntries: 150, purgeOnQuotaError: true })] }),
+);
 
 const PRIVATE_API = /^\/api\/v1\/(admin|auth|me)(\/|$)/;
 
