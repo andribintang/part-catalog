@@ -189,6 +189,9 @@ const period = z.string('Periode wajib diisi').regex(/^\d{4}-(0[1-9]|1[0-2])$/, 
 export const publicPriceQuerySchema = pageQuerySchema.extend({
   q: z.string().trim().max(100).default(''),
   category: slugText.optional(),
+  /** Slug katalog; hanya part motor itu yang ditampilkan. */
+  catalog: slugText.optional(),
+  hideDiscontinued: z.literal('1').optional(),
   period: period.optional(),
   sort: z.enum(['name', '-name', 'het', '-het']).default('name'),
 });

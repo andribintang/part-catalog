@@ -14,7 +14,8 @@ import { notFound } from '../../middleware/errors.ts';
 import { select } from '../../services/db.ts';
 import { offsetOf, pageMeta } from '../../services/pagination.ts';
 import { todayWib } from '../../services/wib.ts';
-import { type PartRow, partFilter, presentParts } from '../parts/queries.ts';
+import { type PartRow, partFilter, partsOfMotor, presentParts } from '../parts/queries.ts';
+import { findCatalogTarget, listCatalogChoices } from '../catalogs/queries.ts';
 import { countComparison } from './comparison.ts';
 import { NEWEST_FIRST } from './current-prices.ts';
 
@@ -26,9 +27,10 @@ export const isExportAllowed = async () => (await SystemSetting.findByPk(EXPORT_
 const sortOf = (price: string) => ({ name: 'p.name, p.id', '-name': 'p.name DESC, p.id DESC', het: `${price}, p.id`, '-het': `${price} DESC, p.id DESC` });
 
 export async function listPublicPrices(query: z.infer<typeof publicPriceQuerySchema>) {
-  const filter = await partFilter(query.q);
-  const values: Record<string, unknown> = { ...filter.values, category: query.category, period: query.period, today: todayWib() };
-  const where = `WHERE p.is_active ${filter.sql} ${query.category ? 'AND c.slug = :category' : ''}`;
+  const [filter, motor] = await Promise.all([partFilter(query.q), query.catalog ? findCatalogTarget(query.catalog).then(partsOfMotor) : null]);
+  const values: Record<string, unknown> = { ...filter.values, ...motor?.values, category: query.category, period: query.period, today: todayWib() };
+  const where = `WHERE p.is_active ${filter.sql} ${query.category ? 'AND c.slug = :category' : ''}
+    ${motor ? `AND ${motor.sql}` : ''} ${query.hideDiscontinued ? 'AND NOT p.is_discontinued' : ''}`;
   let from = `FROM spare_parts p JOIN price_lists l ON l.id = p.current_price_list_id LEFT JOIN spare_part_categories c ON c.id = p.category_id ${where}`;
   let price = 'p.current_het';
   if (query.period) {
@@ -67,6 +69,7 @@ export async function getPriceInfo(): Promise<PriceInfo> {
     effectiveFrom: lists[0]?.effectiveFrom ?? null,
     updatedAt: lists.length ? new Date(Math.max(...lists.map((l) => l.publishedAt.getTime()))).toISOString() : null,
     allowExport: await isExportAllowed(),
+    catalogs: await listCatalogChoices(),
   };
 }
 

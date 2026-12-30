@@ -344,3 +344,17 @@ export async function getAdminPart(id: number): Promise<AdminPartDetail> {
     priceHistory: history.map((h) => ({ ...h, diffPercent: h.diffPercent === null ? null : Number(h.diffPercent), createdAt: h.createdAt.toISOString() })),
   };
 }
+
+const PARTS_OF_TARGETS = `SELECT s.spare_part_id AS id FROM spare_part_compatibilities s JOIN motorcycle_variants mv ON mv.id = s.variant_id
+    WHERE mv.is_active AND (mv.model_id IN (:models) OR mv.id IN (:variants))
+  UNION SELECT r.spare_part_id FROM catalog_part_refs r JOIN catalog_pages g ON g.id = r.page_id
+  JOIN catalogs k ON k.current_version_id = g.version_id AND k.status = 'published' WHERE k.model_id IN (:models) OR k.id IN (:catalogs)`;
+
+/** Syarat SQL untuk part yang dipakai motor atau tercantum di katalog tertentu, termasuk nomor penggantinya. */
+export async function partsOfMotor(target: { models: number[]; variants: number[]; catalogs: number[] }) {
+  // Daftar kosong bukan SQL yang sah; 0 tidak pernah menjadi ID.
+  const ids = { models: [0, ...target.models], variants: [0, ...target.variants], catalogs: [0, ...target.catalogs] };
+  const successors = [0, ...(await successorsIn(PARTS_OF_TARGETS, ids))];
+  // Tabel turunan membuat MySQL menghitung daftarnya sekali; UNION langsung di dalam IN diulang untuk setiap part.
+  return { sql: `(p.id IN (SELECT u.id FROM (${PARTS_OF_TARGETS}) u) OR p.id IN (:successors))`, values: { ...ids, successors } };
+}

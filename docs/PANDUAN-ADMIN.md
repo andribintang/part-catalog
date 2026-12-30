@@ -60,7 +60,7 @@ Harga tidak diisi di sini, melainkan lewat **Daftar harga**. Di menu ini Anda bi
 
 **Angka di gambar.** Pengunjung bisa mengetuk angka di gambar atau baris daftar part, lalu harganya disorot. Angka dikenali otomatis beberapa saat setelah PDF diproses; jumlahnya tertulis di versi katalog. Bila jumlahnya jauh dari total, buka **Pratinjau**: angka yang bisa diklik diberi latar biru muda. Baris daftarnya tetap bisa diklik walau angkanya tidak dikenali.
 
-**Tahun.** Isi periode katalog (atau tahun model dan varian). Pencarian "pcx 2013" lalu hanya menampilkan katalog dan part untuk tahun itu, dan halaman part menulis motornya beserta tahunnya, misalnya "PCX 150 (2012–2013)".
+**Tahun.** Isi periode katalog (atau tahun model dan varian). Pencarian "pcx 2013" lalu hanya menampilkan katalog dan part untuk tahun itu, pilihan **Model** di Daftar harga menampilkan katalog itu beserta tahunnya, dan halaman part menulis motornya beserta tahunnya, misalnya "PCX 150 (2012–2013)".
 
 **Istilah pencarian.** Nama part resmi berbahasa Inggris, sedangkan pelanggan mengetik "kampas rem" atau "aki". Daftar ini menghubungkan keduanya. Tambahkan istilah yang sering dicari tetapi tidak ditemukan, lalu pilih **Coba** untuk melihat hasilnya. Tulis padanannya persis seperti di nama part, termasuk singkatannya; pisahkan dengan koma.
 
