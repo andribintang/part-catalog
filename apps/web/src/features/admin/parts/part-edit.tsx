@@ -66,7 +66,7 @@ function PartForm({ part, canEdit, onSaved }: { part?: AdminPartDetail; canEdit:
             <option value="">Tanpa kategori</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </SelectField>
-          <TextField label="Digantikan oleh Part Number (opsional)" name="supersededBy" defaultValue={part?.supersededBy?.partNumber ?? ''} error={fields.supersededBy} hint={part?.supersededBy?.name} autoComplete="off" />
+          <TextField label="Digantikan oleh Part Number (opsional)" name="supersededBy" defaultValue={part?.supersededBy?.partNumber ?? ''} error={fields.supersededBy} hint={part?.supersededBy?.name ?? (part?.replacements[0] && `Otomatis dari daftar harga: ${part.replacements[0].partNumber}. Isi hanya bila berbeda.`)} autoComplete="off" />
           <SelectField label="Status" name="isActive" defaultValue={String(part?.isActive ?? true)}>
             <option value="true">Aktif</option>
             <option value="false">Nonaktif, tidak tampil di publik</option>

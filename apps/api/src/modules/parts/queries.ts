@@ -3,9 +3,11 @@ import {
   type AdminPartDetail,
   type PartCategory,
   type PartDetail,
+  type PartReplacement,
   type PartSummary,
   type PriceHistoryRow,
   type adminPartQuerySchema,
+  isPartNumber,
   normalizePartNumber,
   wordsOf,
 } from '@pkh/shared';
@@ -27,14 +29,58 @@ export interface PartRow {
   effectiveFrom: string | null;
   period: string | null;
   isDiscontinued: number;
+  supersededById: number | null;
 }
 
 export const PART_COLUMNS = `p.id, p.part_number AS partNumber, p.name, p.image_path AS imagePath, c.id AS categoryId, c.name AS categoryName,
-  p.current_het AS het, p.current_het_from AS effectiveFrom, l.period, p.is_discontinued AS isDiscontinued`;
+  p.current_het AS het, p.current_het_from AS effectiveFrom, l.period, p.is_discontinued AS isDiscontinued, p.superseded_by_id AS supersededById`;
 export const PART_FROM = `FROM spare_parts p LEFT JOIN spare_part_categories c ON c.id = p.category_id
   LEFT JOIN price_lists l ON l.id = p.current_price_list_id`;
 
-export const presentPart = (r: PartRow): PartSummary => ({
+const MAX_STEPS = 10;
+type Successor = Pick<PartRow, 'id' | 'name' | 'isDiscontinued' | 'supersededById'>;
+
+/** Pilihan admin didahulukan. Selain itu, file harga resmi menulis nomor pengganti di kolom nama part Discontinue. */
+function nextOf(part: Successor): number | string | null {
+  if (part.supersededById) return part.supersededById;
+  const norm = normalizePartNumber(part.name);
+  return part.isDiscontinued && isPartNumber(norm) && /\d/.test(norm) ? norm : null;
+}
+
+/** Mengikuti nomor pengganti sampai yang terbaru, untuk banyak part sekaligus. Hanya nomor yang terdaftar dan aktif. */
+async function replacementsOf(rows: PartRow[]) {
+  const result = new Map<number, PartReplacement[]>(rows.map((r) => [r.id, []]));
+  let open = rows.map((r) => ({ id: r.id, seen: new Set([r.id]), next: nextOf(r) }));
+  for (let step = 0; step < MAX_STEPS; step++) {
+    open = open.filter((o) => o.next !== null);
+    if (!open.length) break;
+    const keys = open.map((o) => o.next!);
+    // Daftar kosong bukan SQL yang sah; 0 dan '' tidak pernah cocok.
+    const found = await select<Successor & { partNumber: string; norm: string }>(
+      `SELECT id, part_number AS partNumber, part_number_norm AS norm, name, is_discontinued AS isDiscontinued, superseded_by_id AS supersededById
+       FROM spare_parts WHERE is_active AND (id IN (:ids) OR part_number_norm IN (:norms))`,
+      { ids: [0, ...keys.filter((k) => typeof k === 'number')], norms: ['', ...keys.filter((k) => typeof k === 'string')] },
+    );
+    const byKey = new Map(found.flatMap((p) => [[p.id, p], [p.norm, p]] as [number | string, (typeof found)[number]][]));
+    for (const o of open) {
+      const next = byKey.get(o.next!);
+      if (!next || o.seen.has(next.id)) o.next = null;
+      else {
+        o.seen.add(next.id);
+        result.get(o.id)!.push({ partNumber: next.partNumber, name: next.name, isDiscontinued: !!next.isDiscontinued });
+        o.next = nextOf(next);
+      }
+    }
+  }
+  return result;
+}
+
+export async function presentParts<T extends PartRow>(rows: T[]): Promise<PartSummary[]> {
+  const replacements = await replacementsOf(rows);
+  return rows.map((r) => presentPart(r, replacements.get(r.id)!));
+}
+
+const presentPart = (r: PartRow, replacements: PartReplacement[]): PartSummary => ({
   id: r.id,
   partNumber: r.partNumber,
   name: r.name,
@@ -44,6 +90,7 @@ export const presentPart = (r: PartRow): PartSummary => ({
   effectiveFrom: r.effectiveFrom,
   period: r.period,
   isDiscontinued: !!r.isDiscontinued,
+  replacements,
 });
 
 /** Cocok bila nomornya memuat teks itu, atau namanya memuat semua kata atau padanannya. Memakai alias `p`. */
@@ -110,13 +157,13 @@ const supersederOf = async (id: number | null) =>
   id === null ? null : ((await select<{ partNumber: string; name: string }>('SELECT part_number AS partNumber, name FROM spare_parts WHERE id = :id', { id }))[0] ?? null);
 
 export async function getPublicPart(norm: string): Promise<PartDetail> {
-  const [row] = await select<PartRow & { supersededById: number | null }>(
-    `SELECT ${PART_COLUMNS}, p.superseded_by_id AS supersededById ${PART_FROM} WHERE p.part_number_norm = :norm AND p.is_active`,
+  const [row] = await select<PartRow>(
+    `SELECT ${PART_COLUMNS} ${PART_FROM} WHERE p.part_number_norm = :norm AND p.is_active`,
     { norm: norm.replace(/[^\x20-\x7e]/g, '?') },
   );
   if (!row) throw notFound('Part tidak ditemukan');
-  const [models, pages, supersededBy] = await Promise.all([modelsOfParts([row.id]), catalogPagesOfParts([row.id]), supersederOf(row.supersededById)]);
-  return { ...presentPart(row), models: models.get(row.id) ?? [], catalogPages: pages.get(row.id) ?? [], supersededBy };
+  const [[part], models, pages] = await Promise.all([presentParts([row]), modelsOfParts([row.id]), catalogPagesOfParts([row.id])]);
+  return { ...part!, models: models.get(row.id) ?? [], catalogPages: pages.get(row.id) ?? [] };
 }
 
 /* ---------- Admin ---------- */
@@ -134,16 +181,18 @@ export async function listAdminParts(query: z.infer<typeof adminPartQuerySchema>
     }),
     select<{ total: number }>(`SELECT COUNT(*) AS total FROM spare_parts p ${where}`, values),
   ]);
-  return { data: rows.map((r): AdminPart => ({ ...presentPart(r), isActive: !!r.isActive })), meta: pageMeta(query, count!.total) };
+  const parts = await presentParts(rows);
+  return { data: parts.map((p, i): AdminPart => ({ ...p, isActive: !!rows[i]!.isActive })), meta: pageMeta(query, count!.total) };
 }
 
 export async function getAdminPart(id: number): Promise<AdminPartDetail> {
-  const [row] = await select<PartRow & { isActive: number; supersededById: number | null }>(
-    `SELECT ${PART_COLUMNS}, p.is_active AS isActive, p.superseded_by_id AS supersededById ${PART_FROM} WHERE p.id = :id`,
+  const [row] = await select<PartRow & { isActive: number }>(
+    `SELECT ${PART_COLUMNS}, p.is_active AS isActive ${PART_FROM} WHERE p.id = :id`,
     { id },
   );
   if (!row) throw notFound('Part tidak ditemukan');
-  const [supersededBy, compatibilities, history] = await Promise.all([
+  const [[part], supersededBy, compatibilities, history] = await Promise.all([
+    presentParts([row]),
     supersederOf(row.supersededById),
     select<AdminPartDetail['compatibilities'][number]>(
       `SELECT mv.id AS variantId, mv.name AS variantName, m.id AS modelId, m.name AS modelName FROM spare_part_compatibilities s
@@ -160,7 +209,7 @@ export async function getAdminPart(id: number): Promise<AdminPartDetail> {
     ),
   ]);
   return {
-    ...presentPart(row),
+    ...part!,
     isActive: !!row.isActive,
     supersededBy,
     compatibilities,

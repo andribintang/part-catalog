@@ -197,6 +197,13 @@ export interface PartSummary {
   period: string | null;
   /** Berstatus Discontinue menurut daftar harga yang berlaku. */
   isDiscontinued: boolean;
+  /** Nomor pengganti berurutan; yang terakhir adalah nomor terbaru. */
+  replacements: PartReplacement[];
+}
+export interface PartReplacement {
+  partNumber: string;
+  name: string;
+  isDiscontinued: boolean;
 }
 export type PriceRow = PartSummary;
 export interface PriceInfo {
@@ -208,7 +215,6 @@ export interface PriceInfo {
 export type PartDetail = PartSummary & {
   models: { id: number; name: string; slug: string }[];
   catalogPages: { title: string; slug: string; pages: number[] }[];
-  supersededBy: { partNumber: string; name: string } | null;
 };
 export type AdminPart = PartSummary & { isActive: boolean };
 export type AdminPartDetail = AdminPart & {
