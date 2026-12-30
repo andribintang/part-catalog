@@ -1,0 +1,166 @@
+import {
+  type AdminPart,
+  type AdminPartDetail,
+  type PartCategory,
+  type PartDetail,
+  type PartSummary,
+  type PriceHistoryRow,
+  type adminPartQuerySchema,
+  normalizePartNumber,
+} from '@pkh/shared';
+import type { z } from 'zod';
+import { notFound } from '../../middleware/errors.ts';
+import { select } from '../../services/db.ts';
+import { photoUrls } from '../../services/images.ts';
+import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
+
+export interface PartRow {
+  id: number;
+  partNumber: string;
+  name: string;
+  imagePath: string | null;
+  categoryId: number | null;
+  categoryName: string | null;
+  het: number | null;
+  effectiveFrom: string | null;
+  period: string | null;
+}
+
+export const PART_COLUMNS = `p.id, p.part_number AS partNumber, p.name, p.image_path AS imagePath, c.id AS categoryId, c.name AS categoryName,
+  p.current_het AS het, p.current_het_from AS effectiveFrom, l.period`;
+export const PART_FROM = `FROM spare_parts p LEFT JOIN spare_part_categories c ON c.id = p.category_id
+  LEFT JOIN price_lists l ON l.id = p.current_price_list_id`;
+
+export const presentPart = (r: PartRow): PartSummary => ({
+  id: r.id,
+  partNumber: r.partNumber,
+  name: r.name,
+  photo: photoUrls(r.imagePath),
+  category: r.categoryId ? { id: r.categoryId, name: r.categoryName! } : null,
+  het: r.het,
+  effectiveFrom: r.effectiveFrom,
+  period: r.period,
+});
+
+/** Cocok bila nomornya memuat teks itu, atau namanya memuat semua katanya. Memakai alias `p`. */
+export function partFilter(q: string) {
+  if (!q) return { sql: '', values: {} };
+  const words = q.split(/\s+/).slice(0, 8);
+  const names = words.map((_, i) => `p.name LIKE :word${i}`).join(' AND ');
+  return {
+    sql: `AND (p.part_number_norm LIKE :number OR (${names}))`,
+    values: {
+      number: likePattern(normalizePartNumber(q).replace(/[^\x20-\x7e]/g, '') || q.replace(/[^\x20-\x7e]/g, '?')),
+      ...Object.fromEntries(words.map((w, i) => [`word${i}`, likePattern(w)])),
+    },
+  };
+}
+
+export const listPartCategories = () =>
+  select<PartCategory>(
+    `SELECT c.id, c.name, c.slug, c.sort_order AS sortOrder, COUNT(p.id) AS partCount FROM spare_part_categories c
+     LEFT JOIN spare_parts p ON p.category_id = c.id AND p.is_active GROUP BY c.id ORDER BY c.sort_order, c.name`,
+  );
+
+/**
+ * Model yang memakai part: dari kecocokan yang disetujui admin, dan dari katalog
+ * terbit yang memuat nomornya.
+ */
+export async function modelsOfParts(partIds: number[]) {
+  const result = new Map<number, PartDetail['models']>();
+  if (!partIds.length) return result;
+  const rows = await select<{ partId: number; id: number; name: string; slug: string }>(
+    `SELECT DISTINCT u.partId, m.id, m.name, m.slug FROM (
+       SELECT s.spare_part_id AS partId, mv.model_id FROM spare_part_compatibilities s JOIN motorcycle_variants mv ON mv.id = s.variant_id
+       WHERE s.spare_part_id IN (:partIds) AND mv.is_active
+       UNION SELECT r.spare_part_id, k.model_id FROM catalog_part_refs r JOIN catalog_pages g ON g.id = r.page_id
+       JOIN catalogs k ON k.current_version_id = g.version_id AND k.status = 'published' WHERE r.spare_part_id IN (:partIds)
+     ) u JOIN motorcycle_models m ON m.id = u.model_id AND m.is_active
+     JOIN motorcycle_categories mc ON mc.id = m.category_id AND mc.is_active ORDER BY m.name`,
+    { partIds },
+  );
+  for (const { partId, ...model } of rows) result.set(partId, [...(result.get(partId) ?? []), model]);
+  return result;
+}
+
+export async function catalogPagesOfParts(partIds: number[]) {
+  const result = new Map<number, PartDetail['catalogPages']>();
+  if (!partIds.length) return result;
+  const rows = await select<{ partId: number; title: string; slug: string; page: number }>(
+    `SELECT r.spare_part_id AS partId, k.title, k.slug, g.page_number AS page FROM catalog_part_refs r
+     JOIN catalog_pages g ON g.id = r.page_id JOIN catalogs k ON k.current_version_id = g.version_id AND k.status = 'published'
+     JOIN motorcycle_models m ON m.id = k.model_id AND m.is_active JOIN motorcycle_categories mc ON mc.id = m.category_id AND mc.is_active
+     WHERE r.spare_part_id IN (:partIds) ORDER BY k.title, k.id, g.page_number`,
+    { partIds },
+  );
+  for (const { partId, page, ...catalog } of rows) {
+    const list = result.get(partId) ?? [];
+    const last = list.at(-1);
+    if (last?.slug === catalog.slug) last.pages.push(page);
+    else list.push({ ...catalog, pages: [page] });
+    result.set(partId, list);
+  }
+  return result;
+}
+
+const supersederOf = async (id: number | null) =>
+  id === null ? null : ((await select<{ partNumber: string; name: string }>('SELECT part_number AS partNumber, name FROM spare_parts WHERE id = :id', { id }))[0] ?? null);
+
+export async function getPublicPart(norm: string): Promise<PartDetail> {
+  const [row] = await select<PartRow & { supersededById: number | null }>(
+    `SELECT ${PART_COLUMNS}, p.superseded_by_id AS supersededById ${PART_FROM} WHERE p.part_number_norm = :norm AND p.is_active`,
+    { norm: norm.replace(/[^\x20-\x7e]/g, '?') },
+  );
+  if (!row) throw notFound('Part tidak ditemukan');
+  const [models, pages, supersededBy] = await Promise.all([modelsOfParts([row.id]), catalogPagesOfParts([row.id]), supersederOf(row.supersededById)]);
+  return { ...presentPart(row), models: models.get(row.id) ?? [], catalogPages: pages.get(row.id) ?? [], supersededBy };
+}
+
+/* ---------- Admin ---------- */
+
+const STATUS = { active: 'AND p.is_active', inactive: 'AND NOT p.is_active', 'no-price': 'AND p.is_active AND p.current_het IS NULL' };
+
+export async function listAdminParts(query: z.infer<typeof adminPartQuerySchema>) {
+  const filter = partFilter(query.q);
+  const where = `WHERE TRUE ${filter.sql} ${query.category ? 'AND p.category_id = :category' : ''} ${query.status ? STATUS[query.status] : ''}`;
+  const values = { ...filter.values, category: query.category };
+  const [rows, [count]] = await Promise.all([
+    select<PartRow & { isActive: number }>(`SELECT ${PART_COLUMNS}, p.is_active AS isActive ${PART_FROM} ${where} ORDER BY p.name, p.id LIMIT :limit OFFSET :offset`, {
+      ...values,
+      ...offsetOf(query),
+    }),
+    select<{ total: number }>(`SELECT COUNT(*) AS total FROM spare_parts p ${where}`, values),
+  ]);
+  return { data: rows.map((r): AdminPart => ({ ...presentPart(r), isActive: !!r.isActive })), meta: pageMeta(query, count!.total) };
+}
+
+export async function getAdminPart(id: number): Promise<AdminPartDetail> {
+  const [row] = await select<PartRow & { isActive: number; supersededById: number | null }>(
+    `SELECT ${PART_COLUMNS}, p.is_active AS isActive, p.superseded_by_id AS supersededById ${PART_FROM} WHERE p.id = :id`,
+    { id },
+  );
+  if (!row) throw notFound('Part tidak ditemukan');
+  const [supersededBy, compatibilities, history] = await Promise.all([
+    supersederOf(row.supersededById),
+    select<AdminPartDetail['compatibilities'][number]>(
+      `SELECT mv.id AS variantId, mv.name AS variantName, m.id AS modelId, m.name AS modelName FROM spare_part_compatibilities s
+       JOIN motorcycle_variants mv ON mv.id = s.variant_id JOIN motorcycle_models m ON m.id = mv.model_id
+       WHERE s.spare_part_id = :id ORDER BY m.name, mv.name`,
+      { id },
+    ),
+    select<Omit<PriceHistoryRow, 'diffPercent' | 'createdAt'> & { diffPercent: string | null; createdAt: Date }>(
+      `SELECT h.id, l.name AS listName, h.old_het AS oldHet, h.new_het AS newHet, h.diff_amount AS diffAmount, h.diff_percent AS diffPercent,
+         h.effective_from AS effectiveFrom, h.action, u.name AS actor, h.created_at AS createdAt
+       FROM price_history h JOIN price_lists l ON l.id = h.price_list_id LEFT JOIN users u ON u.id = h.actor_id
+       WHERE h.spare_part_id = :id ORDER BY h.id DESC LIMIT 100`,
+      { id },
+    ),
+  ]);
+  return {
+    ...presentPart(row),
+    isActive: !!row.isActive,
+    supersededBy,
+    compatibilities,
+    priceHistory: history.map((h) => ({ ...h, diffPercent: h.diffPercent === null ? null : Number(h.diffPercent), createdAt: h.createdAt.toISOString() })),
+  };
+}

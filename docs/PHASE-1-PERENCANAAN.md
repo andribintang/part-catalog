@@ -1,6 +1,6 @@
 # PART KATALOG HONDA: Phase 1, Analisis & Perencanaan
 
-Status: **menunggu persetujuan**. Belum ada kode aplikasi yang dibuat.
+Status: **disetujui 29 Desember 2026** beserta seluruh rekomendasi di bagian 14.
 
 Daftar isi: [1 Analisis](#1-analisis-kebutuhan) · [2 Keputusan teknis](#2-keputusan-teknis) · [3 Arsitektur](#3-arsitektur-sistem) · [4 Database](#4-rancangan-database) · [5 Struktur folder](#5-struktur-folder) · [6 API](#6-daftar-api) · [7 Sitemap](#7-sitemap) · [8 User flow](#8-user-flow) · [9 UI/UX](#9-arah-uiux) · [10 Role](#10-role--hak-akses) · [11 Risiko](#11-risiko) · [12 Keamanan & operasional](#12-keamanan-performa-dan-operasional) · [13 Roadmap](#13-roadmap) · [14 Persetujuan](#14-yang-perlu-disetujui)
 
@@ -82,7 +82,7 @@ flowchart TB
 ### 3.1 Alur upload PDF
 
 1. Admin mengunggah; server memeriksa ukuran, isi awal file (`%PDF`), dan membuka strukturnya. File terkunci atau rusak ditolak dengan alasan jelas.
-2. Worker mengoptimalkan file untuk pembacaan per potongan (linearisasi dengan `qpdf`).
+2. Worker mengoptimalkan file untuk pembacaan per potongan (disusun ulang dengan `qpdf`).
 3. Worker membuat thumbnail WebP setiap halaman.
 4. Worker mengambil teks setiap halaman. Bila tidak ada teks, katalog ditandai **hasil scan** dan bisa diproses OCR (`ocrmypdf`).
 5. Worker mencocokkan teks dengan Part Number yang **sudah ada** di database. Tidak ada nomor yang dikarang; nomor tak dikenal masuk daftar tinjauan admin.
@@ -200,6 +200,8 @@ erDiagram
 **Unpublish** mengembalikan harga ke daftar sebelumnya tanpa menghapus apa pun; kejadiannya tetap tercatat di riwayat.
 
 **Kompatibilitas.** Part yang nomornya ditemukan di sebuah katalog diusulkan cocok dengan varian katalog itu, lalu disetujui admin (bisa massal). Bila satu PDF mencakup beberapa varian, usulan perlu dicek karena sebagian part bisa khusus satu varian.
+
+> **Perubahan saat Phase 3e, disetujui pemilik 30 Desember 2026:** model yang memakai part diambil langsung dari katalog terbit yang memuat nomornya, tanpa persetujuan admin. Kecocokan per varian tetap diisi manual di halaman part.
 
 **Penghapusan.** Data yang sudah punya relasi atau riwayat dinonaktifkan atau diarsipkan, bukan dihapus fisik.
 

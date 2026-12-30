@@ -1,0 +1,13 @@
+import { accessControl } from './001-access-control.ts';
+import { catalog } from './002-catalog.ts';
+import { partsAndPrices } from './003-parts-and-prices.ts';
+import { system } from './004-system.ts';
+import { priceComparison } from './005-price-comparison.ts';
+
+export interface Migration {
+  name: string;
+  up: string[];
+}
+
+/** Jangan mengubah migrasi yang sudah dirilis; tambahkan migrasi baru di akhir. */
+export const migrations: Migration[] = [accessControl, catalog, partsAndPrices, system, priceComparison];

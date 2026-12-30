@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --color-brand-50: #fdf2f3;
+  --color-brand-100: #fbe2e5;
+  --color-brand-600: #c8102e;
+  --color-brand-700: #a50d26;
+  --color-ink: #18181b;
+  --color-muted: #5f5f68;
+  --color-line: #e6e6ea;
+  --color-canvas: #f7f7f8;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-600;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  dialog::backdrop {
+    background: rgb(24 24 27 / 0.45);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+::highlight(pdf-search) {
+  background-color: rgb(255 196 0 / 0.55);
+}
+
+.pdfViewer.removePageBorders .page {
+  margin: 0 auto 8px;
+}

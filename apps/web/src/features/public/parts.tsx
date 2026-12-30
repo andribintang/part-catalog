@@ -1,0 +1,191 @@
+import { type PartSummary, normalizePartNumber } from '@pkh/shared';
+import { BookOpen, ChevronRight, Download, SearchX, Tag, TriangleAlert } from 'lucide-react';
+import { Link, useParams } from 'react-router';
+import { CopyButton } from '../../components/copy-button.tsx';
+import { PartPhoto } from '../../components/part-photo.tsx';
+import { SaveButton } from '../../components/save-button.tsx';
+import { buttonClass } from '../../components/ui/button.tsx';
+import { SelectField, TextField } from '../../components/ui/field.tsx';
+import { Pagination } from '../../components/ui/pagination.tsx';
+import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
+import { ApiError } from '../../lib/api.ts';
+import { formatDate, formatPeriod, formatRupiah } from '../../lib/format.ts';
+import type { LibraryItem } from '../../lib/library.ts';
+import { useFilters } from '../../lib/use-filters.ts';
+import { useRecent } from '../../lib/use-recent.ts';
+import { useTitle } from '../../lib/use-title.ts';
+import { NotFoundPage } from './pages.tsx';
+import { usePart, usePartCategories, usePriceInfo, usePrices } from './queries.ts';
+
+export const partUrl = (partNumber: string) => `/part/${normalizePartNumber(partNumber)}`;
+
+export const PartRow = ({ part, note }: { part: PartSummary; note?: string | undefined }) => (
+  <Link to={partUrl(part.partNumber)} className="group flex items-center gap-4 px-4 py-3 hover:bg-canvas md:px-5">
+    {part.photo && <PartPhoto photo={part.photo} name={part.name} className="size-14 rounded-lg" />}
+    <span className="min-w-0 flex-1">
+      <span className="block font-mono text-sm font-semibold tracking-tight">{part.partNumber}</span>
+      <span className="mt-0.5 block break-words">{part.name}</span>
+      {(note || part.category) && <span className="mt-0.5 line-clamp-1 text-sm text-muted">{note || part.category!.name}</span>}
+    </span>
+    <span className="shrink-0 text-right">
+      <span className="block font-semibold tabular-nums">{part.het === null ? <span className="text-sm font-normal text-muted">Belum ada harga</span> : formatRupiah(part.het)}</span>
+      {part.period && <span className="mt-0.5 block text-sm text-muted">{formatPeriod(part.period)}</span>}
+    </span>
+    <ChevronRight className="hidden size-5 shrink-0 text-zinc-400 sm:block" aria-hidden />
+  </Link>
+);
+
+const partItem = (p: PartSummary): LibraryItem => ({ kind: 'part', url: partUrl(p.partNumber), title: p.name, detail: p.partNumber });
+
+export function PricesPage() {
+  useTitle('Daftar harga');
+  const { params, query, get, change } = useFilters();
+  const { data: info } = usePriceInfo();
+  const { data: categories } = usePartCategories();
+  const { data, error, refetch } = usePrices(query);
+  const filtered = params.has('q') || params.has('category') || params.has('period');
+  if (info && !info.periods.length && !filtered) {
+    return (
+      <>
+        <PageHeader title="Daftar harga" description="Harga Eceran Tertinggi (HET) spare part Honda." />
+        <EmptyState icon={Tag} title="Belum ada daftar harga">Harga akan tampil di sini setelah daftar harga resmi dipublikasikan.</EmptyState>
+      </>
+    );
+  }
+  return (
+    <>
+      <PageHeader
+        title="Daftar harga"
+        description={
+          info?.effectiveFrom && info.updatedAt
+            ? `Harga Eceran Tertinggi (HET), berlaku mulai ${formatDate(info.effectiveFrom)}. Diperbarui ${formatDate(info.updatedAt)}.`
+            : 'Harga Eceran Tertinggi (HET) spare part Honda.'
+        }
+        action={
+          info?.allowExport && (
+            <a href="/api/v1/prices/export" className={buttonClass('secondary')}>
+              <Download className="size-4" aria-hidden /> Unduh CSV
+            </a>
+          )
+        }
+      />
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-[2fr_1fr_1fr_1fr]">
+        <div className="col-span-2 md:col-span-1">
+          <TextField label="Part Number atau nama" type="search" maxLength={100} value={get('q')} onChange={(e) => change('q', e.target.value)} />
+        </div>
+        {!!categories?.length && (
+          <SelectField label="Kategori" value={get('category')} onChange={(e) => change('category', e.target.value)}>
+            <option value="">Semua</option>
+            {categories.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}
+          </SelectField>
+        )}
+        <SelectField label="Periode" value={get('period')} onChange={(e) => change('period', e.target.value)}>
+          <option value="">Harga terkini</option>
+          {info?.periods.map((p) => <option key={p} value={p}>{formatPeriod(p)}</option>)}
+        </SelectField>
+        <SelectField label="Urutkan" value={get('sort')} onChange={(e) => change('sort', e.target.value)}>
+          <option value="">Nama A sampai Z</option>
+          <option value="-name">Nama Z sampai A</option>
+          <option value="het">Harga terendah</option>
+          <option value="-het">Harga tertinggi</option>
+        </SelectField>
+      </div>
+      {error && !data ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : !data ? (
+        <Skeleton className="h-96" />
+      ) : data.data.length ? (
+        <>
+          <Card className="overflow-hidden">
+            <ul className="divide-y divide-line">
+              {data.data.map((p) => <li key={p.id}><PartRow part={p} /></li>)}
+            </ul>
+          </Card>
+          <Pagination meta={data.meta} onPage={(p) => change('page', String(p))} />
+        </>
+      ) : (
+        <EmptyState icon={SearchX} title="Part tidak ditemukan">Periksa penulisan Part Number, atau coba satu kata dari nama part.</EmptyState>
+      )}
+    </>
+  );
+}
+
+export function PartPage() {
+  const { partNumber = '' } = useParams();
+  const { data: p, error, refetch } = usePart(partNumber);
+  useTitle(p ? `${p.partNumber} ${p.name}` : undefined);
+  const item = p && partItem(p);
+  useRecent(item);
+  if (error && !p) {
+    if (error instanceof ApiError && error.status === 404) return <NotFoundPage />;
+    return <ErrorState error={error} onRetry={() => void refetch()} />;
+  }
+  if (!p) return <Skeleton className="h-96" />;
+  return (
+    <div className="mx-auto max-w-3xl space-y-8">
+      <div className="flex flex-col gap-6 sm:flex-row">
+        {p.photo && <PartPhoto photo={p.photo} name={p.name} size="large" className="aspect-square w-full rounded-2xl sm:w-64" />}
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-bold tracking-tight break-words">{p.name}</h1>
+          <p className="mt-1 flex items-center gap-1">
+            <span className="font-mono text-lg">{p.partNumber}</span>
+            <CopyButton text={p.partNumber} label="Salin Part Number" />
+          </p>
+          {p.category && <p className="text-muted">{p.category.name}</p>}
+          <SaveButton item={item!} className="mt-3" />
+          <div className="mt-4 rounded-2xl border border-line bg-white p-5">
+            <p className="text-sm text-muted">Harga Eceran Tertinggi (HET)</p>
+            {p.het === null ? (
+              <p className="mt-1 text-lg font-semibold">Belum ada harga</p>
+            ) : (
+              <>
+                <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{formatRupiah(p.het)}</p>
+                <p className="mt-1 text-sm text-muted">Berlaku mulai {formatDate(p.effectiveFrom!)}, daftar {formatPeriod(p.period!)}</p>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {p.supersededBy && (
+        <Link to={partUrl(p.supersededBy.partNumber)} className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 text-amber-950 hover:bg-amber-100">
+          <TriangleAlert className="size-5 shrink-0" aria-hidden />
+          <span>
+            Part ini sudah digantikan oleh <span className="font-mono font-semibold">{p.supersededBy.partNumber}</span> {p.supersededBy.name}
+          </span>
+        </Link>
+      )}
+
+      {p.models.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-xl font-bold tracking-tight">Dipakai pada motor</h2>
+          <ul className="flex flex-wrap gap-2">
+            {p.models.map((m) => (
+              <li key={m.id}><Link to={`/motor/${m.slug}`} className={buttonClass('secondary')}>{m.name}</Link></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {p.catalogPages.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-xl font-bold tracking-tight">Tercantum di katalog</h2>
+          <Card>
+            <ul className="divide-y divide-line">
+              {p.catalogPages.map((c) => (
+                <li key={c.slug} className="px-5 py-4">
+                  <p className="flex items-center gap-2 font-medium"><BookOpen className="size-4 text-muted" aria-hidden /> {c.title}</p>
+                  <p className="mt-2 flex flex-wrap gap-2">
+                    {c.pages.map((page) => (
+                      <Link key={page} to={`/baca/${c.slug}?hal=${page}&cari=${encodeURIComponent(p.partNumber)}`} className={buttonClass('secondary')}>Halaman {page}</Link>
+                    ))}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
+      )}
+    </div>
+  );
+}

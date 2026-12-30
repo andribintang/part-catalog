@@ -1,0 +1,109 @@
+import type { PageHit, ViewerDocument } from '@pkh/shared';
+import { useQuery } from '@tanstack/react-query';
+import { X } from 'lucide-react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Button } from '../../components/ui/button.tsx';
+import { Skeleton } from '../../components/ui/surface.tsx';
+import { api } from '../../lib/api.ts';
+import { formatNumber } from '../../lib/format.ts';
+
+const Panel = ({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) => (
+  <aside aria-label={title} className="absolute inset-0 z-20 flex flex-col bg-white md:static md:w-72 md:shrink-0 md:border-r md:border-line">
+    <div className="flex h-14 shrink-0 items-center justify-between border-b border-line pr-1 pl-4">
+      <h2 className="font-semibold">{title}</h2>
+      <button type="button" aria-label={`Tutup ${title.toLowerCase()}`} onClick={onClose} className="grid size-11 place-items-center rounded-xl hover:bg-canvas">
+        <X className="size-5" aria-hidden />
+      </button>
+    </div>
+    {children}
+  </aside>
+);
+
+/** Pengganti thumbnail yang belum tersimpan saat offline. */
+const BLANK = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+
+export function ThumbnailPanel({ doc, page, onSelect, onClose }: { doc: ViewerDocument; page: number; onSelect: (page: number) => void; onClose: () => void }) {
+  const current = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // Jangan dikembalikan: di Chrome terbaru hasilnya Promise, sedangkan React mengira itu fungsi pembersih.
+    void current.current?.scrollIntoView({ block: 'nearest' });
+  }, [page]);
+  return (
+    <Panel title="Halaman" onClose={onClose}>
+      <ol className="grid flex-1 auto-rows-min grid-cols-3 gap-1 overflow-y-auto p-3 md:grid-cols-2">
+        {Array.from({ length: doc.pageCount }, (_, i) => i + 1).map((n) => (
+          <li key={n} className="[content-visibility:auto] [contain-intrinsic-size:auto_11rem] p-1">
+            <button ref={n === page ? current : null} type="button" aria-label={`Halaman ${n}`} aria-current={n === page ? 'page' : undefined} onClick={() => onSelect(n)} className="w-full text-center">
+              <img
+                src={doc.thumbUrl.replace('{page}', String(n))}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onError={(e) => (e.currentTarget.src = BLANK)}
+                className={`aspect-3/4 w-full rounded-lg border bg-canvas object-contain ${n === page ? 'border-brand-600 ring-2 ring-brand-600' : 'border-line'}`}
+              />
+              <span className={`mt-1 block text-xs ${n === page ? 'font-bold text-brand-700' : 'text-muted'}`}>{n}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
+}
+
+export function SearchPanel({ doc, onQuery, onSelect, onClose, searchOffline }: {
+  doc: ViewerDocument;
+  onQuery: (q: string) => void;
+  onSelect: (page: number) => void;
+  onClose: () => void;
+  searchOffline: (q: string) => Promise<PageHit[]>;
+}) {
+  const [q, setQ] = useState('');
+  const { data, error, isFetching } = useQuery({
+    queryKey: ['page-search', doc.searchPath, q],
+    // Saat server tidak terjangkau, teks dibaca langsung dari PDF di perangkat.
+    queryFn: () => api.get<PageHit[]>(`${doc.searchPath}?${new URLSearchParams({ q })}`).catch(() => searchOffline(q)),
+    enabled: q.length >= 2,
+    staleTime: Infinity,
+  });
+  return (
+    <Panel title="Cari di katalog" onClose={onClose}>
+      <form
+        role="search"
+        className="flex gap-2 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const text = String(new FormData(e.currentTarget).get('q')).trim();
+          setQ(text);
+          onQuery(text);
+        }}
+      >
+        <input name="q" type="search" enterKeyHint="search" autoFocus minLength={2} maxLength={100} aria-label="Kata atau Part Number" placeholder="Kata atau Part Number" className="min-h-11 min-w-0 flex-1 rounded-xl border border-zinc-300 px-3.5 text-base focus:outline-2 focus:outline-brand-600 md:text-sm" />
+        <Button type="submit">Cari</Button>
+      </form>
+      <div className="flex-1 overflow-y-auto px-4 pb-4" aria-live="polite">
+        {doc.textStatus === 'none' ? (
+          <p className="text-sm text-muted">Katalog ini hasil scan, jadi teksnya belum bisa dicari atau disalin.</p>
+        ) : isFetching ? (
+          <Skeleton className="h-32" />
+        ) : error ? (
+          <p className="text-sm text-red-700">Pencarian gagal. Coba lagi.</p>
+        ) : data ? (
+          <>
+            <p className="mb-2 text-sm text-muted">{data.length ? `Ditemukan di ${formatNumber(data.length)} halaman` : `"${q}" tidak ditemukan.`}</p>
+            <ul className="divide-y divide-line">
+              {data.map((hit) => (
+                <li key={hit.page}>
+                  <button type="button" onClick={() => onSelect(hit.page)} className="w-full py-3 text-left text-sm hover:text-brand-700">
+                    <span className="font-semibold">Halaman {hit.page}</span>
+                    <span className="mt-0.5 line-clamp-2 break-words text-muted">{hit.snippet}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </div>
+    </Panel>
+  );
+}

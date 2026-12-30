@@ -1,0 +1,16 @@
+# Hanya untuk pengembangan lokal. Jangan dipakai di production.
+services:
+  mysql:
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --innodb-ft-enable-stopword=OFF
+    environment:
+      MYSQL_ROOT_PASSWORD: dev-root-only
+    ports: ["127.0.0.1:3306:3306"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./deploy/dev-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+volumes:
+  mysql-data:

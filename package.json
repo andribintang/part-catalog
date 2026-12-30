@@ -1,0 +1,43 @@
+{
+  "name": "part-katalog-honda",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,worker,web -c blue,green,red \"npm run dev -w @pkh/api\" \"npm run dev:worker -w @pkh/api\" \"npm run dev -w @pkh/web\"",
+    "build": "npm run build -w @pkh/web && npm run build -w @pkh/api",
+    "start": "npm run start -w @pkh/api",
+    "start:worker": "npm run start:worker -w @pkh/api",
+    "db:migrate": "npm run migrate -w @pkh/api",
+    "admin:create": "npm run admin:create -w @pkh/api --",
+    "backup:create": "npm run backup:create -w @pkh/api",
+    "backup:restore": "npm run backup:restore -w @pkh/api --",
+    "vapid": "web-push generate-vapid-keys",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p tests/e2e",
+    "test": "npm run test -w @pkh/api",
+    "test:e2e": "playwright test"
+  },
+  "overrides": {
+    "sequelize": {
+      "uuid": "^11.1.1"
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^22.20.8",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.79.0"
+  }
+}
