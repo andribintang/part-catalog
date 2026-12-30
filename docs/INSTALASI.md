@@ -34,7 +34,7 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 | `UPLOAD_MAX_MB` | Batas ukuran PDF katalog, default 200 |
 | `API_RATE_LIMIT` | Permintaan API per menit per alamat IP, default 600 |
 | `X_ACCEL` | `true` agar Nginx yang mengirim file PDF. Aktifkan hanya bila lokasi internal `/_storage/` sudah dibuat |
-| `DB_*` | Koneksi MySQL |
+| `DB_*` | Koneksi MySQL. Bila database ada di server lain, isi `DB_SSL=true` dan pakai sertifikat yang dipercaya |
 
 ## Perintah
 

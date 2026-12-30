@@ -32,6 +32,8 @@ const schema = z.object({
   X_ACCEL: z.stringbool().default(false),
   DB_HOST: z.string().default('127.0.0.1'),
   DB_PORT: z.coerce.number().int().default(3306),
+  /** Wajib untuk database di server lain; sertifikat server diperiksa. */
+  DB_SSL: z.stringbool().default(false),
   DB_NAME: z.string().min(1),
   DB_USER: z.string().min(1),
   DB_PASSWORD: z.string(),
