@@ -2,7 +2,7 @@ import type { CatalogDetail, PageHit, ViewerDocument } from '@pkh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronLeft, ChevronUp, Download, Expand, ImageDown, LayoutGrid, Link2, type LucideIcon, Maximize, MoveHorizontal, Search, Shrink, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { SaveButton } from '../../components/save-button.tsx';
 import { ErrorState, Skeleton } from '../../components/ui/surface.tsx';
 import { ApiError, api } from '../../lib/api.ts';
@@ -203,13 +203,16 @@ const Failed = ({ error, onRetry }: { error: unknown; onRetry: () => void }) => 
 /** Halaman yang sedang dibaca disimpan di URL agar tautannya bisa dibagikan. */
 function usePageInUrl() {
   const [params] = useSearchParams();
-  const navigate = useNavigate();
   const [initial] = useState(() => Math.max(1, Math.trunc(Number(params.get('hal'))) || 1));
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const [path] = useState(() => window.location.pathname);
   const [update] = useState(() => (page: number) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => void navigate(`?hal=${page}`, { replace: true, preventScrollReset: true }), 400);
+    timer.current = setTimeout(() => {
+      // Tidak lewat router: navigate() di sini bisa membatalkan "Kembali" yang baru ditekan.
+      if (window.location.pathname === path) window.history.replaceState(window.history.state, '', `?hal=${page}`);
+    }, 400);
   });
   return [initial, update] as const;
 }
