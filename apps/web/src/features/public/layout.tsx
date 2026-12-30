@@ -1,9 +1,11 @@
 import { BookOpen, Bookmark, CloudOff, House, Search, Tag } from 'lucide-react';
+import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Logo } from '../../components/logo.tsx';
 import { SearchForm } from '../../components/search-form.tsx';
 import { useConnectivity } from '../../lib/connectivity.ts';
 import { formatDateTime } from '../../lib/format.ts';
+import { syncOffline } from '../../lib/offline.ts';
 
 const NAV = [
   { to: '/', label: 'Beranda', icon: House },
@@ -26,6 +28,7 @@ function OfflineBanner() {
 
 export function PublicLayout() {
   const { pathname } = useLocation();
+  useEffect(() => void syncOffline(), []);
   const hasOwnSearch = pathname === '/' || pathname === '/cari';
   return (
     <div className="flex min-h-dvh flex-col">

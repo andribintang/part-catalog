@@ -2,7 +2,9 @@ import { BookOpen, Bookmark, Cog, Motorbike, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button, buttonClass } from '../../components/ui/button.tsx';
 import { Card, EmptyState, PageHeader } from '../../components/ui/surface.tsx';
+import { formatSize } from '../../lib/format.ts';
 import { type LibraryItem, favorites, recent } from '../../lib/library.ts';
+import { offlineCatalogs, removeOffline } from '../../lib/offline.ts';
 import { useTitle } from '../../lib/use-title.ts';
 
 const ICONS = { part: Cog, model: Motorbike, catalog: BookOpen };
@@ -35,6 +37,7 @@ export function SavedPage() {
   useTitle('Tersimpan');
   const saved = favorites.use();
   const seen = recent.use();
+  const offline = offlineCatalogs.use();
   return (
     <>
       <PageHeader title="Tersimpan" description="Hanya ada di perangkat ini." />
@@ -44,6 +47,17 @@ export function SavedPage() {
         <EmptyState icon={Bookmark} title="Belum ada yang disimpan" action={<Link to="/katalog" className={buttonClass('secondary')}>Jelajahi katalog</Link>}>
           Tekan Simpan pada part, model, atau katalog.
         </EmptyState>
+      )}
+      {offline.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-3 text-xl font-bold tracking-tight">
+            Tersedia offline <span className="font-normal text-muted">{formatSize(offline.reduce((sum, r) => sum + r.size, 0))}</span>
+          </h2>
+          <Items
+            items={offline.map((r) => ({ kind: 'catalog', url: `/baca/${r.slug}`, title: r.title, detail: `${r.detail}, ${formatSize(r.size)}` }))}
+            onRemove={(item) => void removeOffline(offline.find((r) => item.url === `/baca/${r.slug}`)!)}
+          />
+        </section>
       )}
       {seen.length > 0 && (
         <section className="mt-10">

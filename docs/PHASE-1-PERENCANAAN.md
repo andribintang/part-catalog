@@ -201,7 +201,7 @@ erDiagram
 
 **Kompatibilitas.** Part yang nomornya ditemukan di sebuah katalog diusulkan cocok dengan varian katalog itu, lalu disetujui admin (bisa massal). Bila satu PDF mencakup beberapa varian, usulan perlu dicek karena sebagian part bisa khusus satu varian.
 
-> **Perubahan saat Phase 3e, menunggu konfirmasi pemilik:** model yang memakai part diambil langsung dari katalog terbit yang memuat nomornya, tanpa persetujuan admin. Kecocokan per varian tetap diisi manual di halaman part.
+> **Perubahan saat Phase 3e, disetujui pemilik 30 Desember 2026:** model yang memakai part diambil langsung dari katalog terbit yang memuat nomornya, tanpa persetujuan admin. Kecocokan per varian tetap diisi manual di halaman part.
 
 **Penghapusan.** Data yang sudah punya relasi atau riwayat dinonaktifkan atau diarsipkan, bukan dihapus fisik.
 

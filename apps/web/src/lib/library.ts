@@ -15,7 +15,7 @@ const isItem = (v: unknown): v is LibraryItem =>
   typeof v === 'object' && v !== null && ['url', 'title', 'detail', 'kind'].every((k) => typeof (v as Record<string, unknown>)[k] === 'string') && /^\/(?!\/)/.test((v as LibraryItem).url);
 const isText = (v: unknown): v is string => typeof v === 'string';
 
-function deviceList<T>(name: string, max: number, valid: (v: unknown) => v is T, same: (a: T, b: T) => boolean) {
+export function deviceList<T>(name: string, max: number, valid: (v: unknown) => v is T, same: (a: T, b: T) => boolean) {
   const key = `pkh:${name}`;
   const listeners = new Set<() => void>();
   const load = (): T[] => {
@@ -46,6 +46,7 @@ function deviceList<T>(name: string, max: number, valid: (v: unknown) => v is T,
     return () => void listeners.delete(listener);
   };
   return {
+    get: () => items,
     use: () => useSyncExternalStore(subscribe, () => items),
     add: (item: T) => set([item, ...items.filter((i) => !same(i, item))]),
     remove: (item: T) => set(items.filter((i) => !same(i, item))),

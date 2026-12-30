@@ -1,8 +1,11 @@
 import { clientsClaim } from 'workbox-core';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { type PrecacheEntry, cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching';
+import { createPartialResponse } from 'workbox-range-requests';
 import { registerRoute } from 'workbox-routing';
 import { CacheFirst, NetworkFirst } from 'workbox-strategies';
+
+import { OFFLINE_CACHE } from './lib/offline-cache.ts';
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | PrecacheEntry)[] };
 
@@ -33,6 +36,16 @@ registerRoute(
   new CacheFirst({ cacheName: 'images', plugins: [new ExpirationPlugin({ maxEntries: 400, purgeOnQuotaError: true })] }),
 );
 
+// Katalog yang tersimpan offline dibaca dari perangkat, per potongan seperti dari server.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && !url.search && /^\/api\/v1\/files\/catalogs\/[^/]+\.pdf$/.test(url.pathname),
+  async ({ request }) => {
+    const saved = await (await caches.open(OFFLINE_CACHE)).match(request.url);
+    if (!saved) return fetch(request);
+    return request.headers.has('Range') ? createPartialResponse(request, saved) : saved;
+  },
+);
+
 // Berkas aplikasi yang tidak ikut precache, terutama PDF Viewer. Namanya memuat hash atau versi.
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && /^\/(assets|pdfjs)\//.test(url.pathname) && !url.pathname.startsWith('/assets/admin-'),
@@ -54,7 +67,9 @@ registerRoute(
       new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 60 * 24 * 3600, purgeOnQuotaError: true }),
       {
         // Menandai jawaban dari cache supaya aplikasi bisa memberi tahu pengguna.
-        cachedResponseWillBeUsed: async ({ cachedResponse }) => {
+        // Data katalog yang tersimpan bersama PDF-nya didahulukan, agar versinya selalu sama.
+        cachedResponseWillBeUsed: async ({ request, cachedResponse: recent }) => {
+          const cachedResponse = (await (await caches.open(OFFLINE_CACHE)).match(request.url)) ?? recent;
           if (!cachedResponse) return null;
           const headers = new Headers(cachedResponse.headers);
           headers.set('X-Cached-At', cachedResponse.headers.get('Date') ?? '');

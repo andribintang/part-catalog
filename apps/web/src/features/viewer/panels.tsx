@@ -19,6 +19,9 @@ const Panel = ({ title, onClose, children }: { title: string; onClose: () => voi
   </aside>
 );
 
+/** Pengganti thumbnail yang belum tersimpan saat offline. */
+const BLANK = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+
 export function ThumbnailPanel({ doc, page, onSelect, onClose }: { doc: ViewerDocument; page: number; onSelect: (page: number) => void; onClose: () => void }) {
   const current = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -36,6 +39,7 @@ export function ThumbnailPanel({ doc, page, onSelect, onClose }: { doc: ViewerDo
                 alt=""
                 loading="lazy"
                 decoding="async"
+                onError={(e) => (e.currentTarget.src = BLANK)}
                 className={`aspect-3/4 w-full rounded-lg border bg-canvas object-contain ${n === page ? 'border-brand-600 ring-2 ring-brand-600' : 'border-line'}`}
               />
               <span className={`mt-1 block text-xs ${n === page ? 'font-bold text-brand-700' : 'text-muted'}`}>{n}</span>

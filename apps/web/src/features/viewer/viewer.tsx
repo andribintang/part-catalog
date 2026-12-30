@@ -1,4 +1,4 @@
-import type { PageHit, ViewerDocument } from '@pkh/shared';
+import type { CatalogDetail, PageHit, ViewerDocument } from '@pkh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronLeft, ChevronUp, Download, Expand, ImageDown, LayoutGrid, Link2, type LucideIcon, Maximize, MoveHorizontal, Search, Shrink, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -6,12 +6,14 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { SaveButton } from '../../components/save-button.tsx';
 import { ErrorState, Skeleton } from '../../components/ui/surface.tsx';
 import { ApiError, api } from '../../lib/api.ts';
-import { formatNumber } from '../../lib/format.ts';
-import type { LibraryItem } from '../../lib/library.ts';
+import { formatNumber, formatShortDate } from '../../lib/format.ts';
+import { useConnectivity } from '../../lib/connectivity.ts';
+import { keepForOffline } from '../../lib/offline.ts';
 import { useRecent } from '../../lib/use-recent.ts';
 import { useTitle } from '../../lib/use-title.ts';
 import { catalogItem } from '../public/catalogs.tsx';
 import { useCatalog } from '../public/queries.ts';
+import { DownloadDialog } from './download-dialog.tsx';
 import { SearchPanel, ThumbnailPanel } from './panels.tsx';
 import { type Engine, MAX_SCALE, MIN_SCALE, openPdf } from './pdf-engine.ts';
 import { ShareDialog } from './share-dialog.tsx';
@@ -54,7 +56,9 @@ async function searchInPdf(engine: Engine | null, q: string): Promise<PageHit[]>
   return hits;
 }
 
-function Viewer({ doc, item, slug, backTo, initialPage, onPage }: { doc: ViewerDocument; item?: LibraryItem; slug: string; backTo: string; initialPage: number; onPage: (page: number) => void }) {
+function Viewer({ doc, catalog, slug, backTo, initialPage, onPage }: { doc: ViewerDocument; catalog?: CatalogDetail; slug: string; backTo: string; initialPage: number; onPage: (page: number) => void }) {
+  const { savedAt } = useConnectivity();
+  const [downloading, setDownloading] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<Engine | null>(null);
@@ -126,16 +130,15 @@ function Viewer({ doc, item, slug, backTo, initialPage, onPage }: { doc: ViewerD
         <Link to={backTo} aria-label="Kembali" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-canvas">
           <ChevronLeft className="size-6" aria-hidden />
         </Link>
-        <h1 className="min-w-0 flex-1 truncate text-sm font-semibold md:text-base">{doc.title}</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-sm font-semibold md:text-base">{doc.title}</h1>
+          {savedAt && <p role="status" className="truncate text-xs text-muted">Offline, {formatShortDate(savedAt)}</p>}
+        </div>
         <ToolButton icon={Search} label="Cari di katalog" pressed={panel === 'search'} onClick={() => togglePanel('search')} />
         <ToolButton icon={Link2} label="Bagikan tautan" onClick={() => void shareLink()} />
         {/* Di HP judul sudah sempit; katalog disimpan dari daftarnya. */}
-        {item && <SaveButton compact item={item} className="hidden md:grid" />}
-        {doc.downloadUrl && (
-          <a href={doc.downloadUrl} aria-label="Unduh PDF" title="Unduh PDF" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-canvas">
-            <Download className="size-5" aria-hidden />
-          </a>
-        )}
+        {catalog && <SaveButton compact item={catalogItem(catalog)} className="hidden md:grid" />}
+        {catalog && <ToolButton icon={Download} label="Unduh atau simpan offline" onClick={() => setDownloading(true)} />}
         <button type="button" disabled={!engine} onClick={() => setSharing(true)} className="mr-1 ml-1 flex h-10 shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
           <ImageDown className="size-4" aria-hidden /> <span>JPG</span>
         </button>
@@ -181,6 +184,7 @@ function Viewer({ doc, item, slug, backTo, initialPage, onPage }: { doc: ViewerD
         )}
         {document.fullscreenEnabled && <ToolButton icon={fullscreen ? Shrink : Expand} label={fullscreen ? 'Keluar dari layar penuh' : 'Layar penuh'} onClick={toggleFullscreen} />}
       </footer>
+      {downloading && catalog && <DownloadDialog catalog={catalog} onClose={() => setDownloading(false)} />}
       {sharing && engine && <ShareDialog pdf={engine.pdf} page={page} slug={slug} title={doc.title} onClose={() => setSharing(false)} />}
     </div>
   );
@@ -210,15 +214,23 @@ function usePageInUrl() {
   return [initial, update] as const;
 }
 
+/** Menunggu sebentar supaya halaman yang sedang dibaca dimuat lebih dulu. */
+const OFFLINE_AFTER_MS = 5000;
+
 export function CatalogReaderPage() {
   const { slug = '' } = useParams();
   const { data, error, refetch } = useCatalog(slug);
   const [initialPage, setUrlPage] = usePageInUrl();
   const item = data && catalogItem(data);
   useRecent(item);
+  useEffect(() => {
+    if (!data) return;
+    const timer = setTimeout(() => void keepForOffline(data), OFFLINE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [data]);
   if (error && !data) return <Failed error={error} onRetry={() => void refetch()} />;
   if (!data) return <Loading />;
-  return <Viewer key={data.document.fileUrl} item={item} doc={data.document} slug={data.slug} backTo={`/motor/${data.model.slug}`} initialPage={initialPage} onPage={setUrlPage} />;
+  return <Viewer key={data.document.fileUrl} catalog={data} doc={data.document} slug={data.slug} backTo={`/motor/${data.model.slug}`} initialPage={initialPage} onPage={setUrlPage} />;
 }
 
 export function PreviewPage() {

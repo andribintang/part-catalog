@@ -17,3 +17,5 @@ export const formatRupiah = (v: number) => `Rp ${number.format(v)}`;
 export const formatPeriod = (v: string) => month.format(new Date(`${v}-01`));
 export const formatPercent = (v: number) => `${v > 0 ? '+' : ''}${number.format(v)}%`;
 export const formatDiff = (v: number) => `${v > 0 ? '+' : v < 0 ? '-' : ''}Rp ${number.format(Math.abs(v))}`;
+const shortDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ });
+export const formatShortDate = (v: string) => shortDate.format(new Date(v));
