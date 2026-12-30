@@ -1,11 +1,11 @@
 import { type PartDetail, type PartSummary, motorUseLabel, normalizePartNumber, partTitle } from '@pkh/shared';
 import { BookOpen, ChevronRight, Download, SearchX, Tag, TriangleAlert } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { CopyButton } from '../../components/copy-button.tsx';
 import { PartPhoto } from '../../components/part-photo.tsx';
 import { SaveButton } from '../../components/save-button.tsx';
-import { buttonClass } from '../../components/ui/button.tsx';
+import { Button, buttonClass } from '../../components/ui/button.tsx';
 import { SelectField, TextField } from '../../components/ui/field.tsx';
 import { Pagination } from '../../components/ui/pagination.tsx';
 import { Badge, Card, EmptyState, ErrorState, PageHeader, SectionTitle, Skeleton } from '../../components/ui/surface.tsx';
@@ -15,6 +15,7 @@ import type { LibraryItem } from '../../lib/library.ts';
 import { useFilters } from '../../lib/use-filters.ts';
 import { useRecent } from '../../lib/use-recent.ts';
 import { useTitle } from '../../lib/use-title.ts';
+import { MotorDialog, PageLinks } from './motor-dialog.tsx';
 import { NotFoundPage } from './pages.tsx';
 import { usePart, usePartCategories, usePriceInfo, usePrices } from './queries.ts';
 
@@ -22,7 +23,7 @@ export const partUrl = (partNumber: string) => `/part/${normalizePartNumber(part
 
 /** Data yang tersimpan untuk offline sebelum pembaruan belum memuat varian. */
 export const motorUses = (models: PartDetail['models']) =>
-  models.flatMap((m) => (m.uses ?? [{ name: m.name, yearStart: null, yearEnd: null }]).map((u) => ({ slug: m.slug, label: motorUseLabel(u) })));
+  models.flatMap((m) => (m.uses ?? [{ name: m.name, yearStart: null, yearEnd: null }]).map((u) => ({ ...u, slug: m.slug, label: motorUseLabel(u) })));
 
 export const DiscontinuedBadge = () => <Badge tone="warning"><span className="font-sans tracking-normal">Discontinue</span></Badge>;
 
@@ -145,6 +146,7 @@ export function PricesPage() {
 export function PartPage() {
   const { partNumber = '' } = useParams();
   const { data: p, error, refetch } = usePart(partNumber);
+  const [motor, setMotor] = useState<ReturnType<typeof motorUses>[number] | null>(null);
   useTitle(p ? `${p.partNumber} ${partTitle(p)}` : undefined);
   const item = p && partItem(p);
   useRecent(item);
@@ -222,7 +224,7 @@ export function PartPage() {
           <SectionTitle>Dipakai pada motor</SectionTitle>
           <ul className="flex flex-wrap gap-2">
             {motorUses(p.models).map((u) => (
-              <li key={u.label}><Link to={`/motor/${u.slug}`} className={buttonClass('secondary')}>{u.label}</Link></li>
+              <li key={u.label}><Button variant="secondary" aria-haspopup="dialog" onClick={() => setMotor(u)}>{u.label}</Button></li>
             ))}
           </ul>
         </section>
@@ -237,17 +239,14 @@ export function PartPage() {
                 <li key={c.slug} className="px-5 py-4">
                   <p className="flex items-center gap-2 font-medium"><BookOpen className="size-4 text-muted" aria-hidden /> {c.title}</p>
                   {c.number && c.number !== p.partNumber && <p className="mt-1 text-sm text-muted">Tercetak dengan nomor lama <span className="font-mono">{c.number}</span></p>}
-                  <p className="mt-2 flex flex-wrap gap-2">
-                    {c.pages.map((page) => (
-                      <Link key={page} to={`/baca/${c.slug}?hal=${page}&cari=${encodeURIComponent(c.number ?? p.partNumber)}`} className={buttonClass('secondary')}>Halaman {page}</Link>
-                    ))}
-                  </p>
+                  <PageLinks catalog={c} partNumber={p.partNumber} />
                 </li>
               ))}
             </ul>
           </Card>
         </section>
       )}
+      {motor && <MotorDialog use={motor} part={p} onClose={() => setMotor(null)} />}
     </div>
   );
 }

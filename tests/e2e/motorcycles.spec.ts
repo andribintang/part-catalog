@@ -38,6 +38,8 @@ test('model motor dari input admin sampai halaman publik', async ({ page }, info
   await page.getByRole('link', { name: 'Lihat halaman publik' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page.getByText('124,8 cc')).toBeVisible();
+  await expect(page.getByText('Varian Uji')).toBeHidden();
+  await page.getByRole('heading', { name: 'Tipe dan varian' }).click();
   await expect(page.getByText('Varian Uji')).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
