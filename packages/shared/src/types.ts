@@ -195,6 +195,8 @@ export interface PartSummary {
   /** Tanggal mulai berlaku, YYYY-MM-DD. */
   effectiveFrom: string | null;
   period: string | null;
+  /** Berstatus Discontinue menurut daftar harga yang berlaku. */
+  isDiscontinued: boolean;
 }
 export type PriceRow = PartSummary;
 export interface PriceInfo {
@@ -262,6 +264,7 @@ export interface ImportMapping {
   het: number;
   name: number | null;
   category: number | null;
+  status: number | null;
 }
 export interface ImportSummary {
   valid: number;
@@ -273,6 +276,7 @@ export interface ImportSummary {
   same: number;
   new: number;
   large: number;
+  discontinued: number;
 }
 export interface ImportBatch {
   id: number;
@@ -307,6 +311,13 @@ export interface SearchResult {
   catalogs: CatalogSummary[];
   /** Kata pencarian setelah salah ketiknya diperbaiki, bila itu yang dipakai. */
   corrected: string | null;
+  /** Istilah yang ikut dicari dengan padanannya di nama part. */
+  synonyms: Omit<SearchSynonym, 'id'>[];
+}
+export interface SearchSynonym {
+  id: number;
+  term: string;
+  matches: string[];
 }
 
 export interface UsageDay {

@@ -144,6 +144,13 @@ function SearchResults({ q }: { q: string }) {
       {data.corrected && (
         <p>Menampilkan hasil untuk <strong>{data.corrected}</strong>. <span className="text-muted">"{q}" tidak ditemukan.</span></p>
       )}
+      {!!data.synonyms?.length && (
+        <p className="text-muted">
+          {data.synonyms.map((s) => (
+            <span key={s.term} className="block">"{s.term}" dicari juga sebagai {s.matches.join(', ')}.</span>
+          ))}
+        </p>
+      )}
       {data.models.length > 0 && (
         <section>
           <h2 className="mb-4 text-lg font-bold">Model motor</h2>

@@ -7,6 +7,7 @@ import { Badge, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../..
 import { formatPeriod, formatRupiah } from '../../../lib/format.ts';
 import { useFilters } from '../../../lib/use-filters.ts';
 import { useTitle } from '../../../lib/use-title.ts';
+import { DiscontinuedBadge } from '../../public/parts.tsx';
 import { useCurrentUser } from '../layout.tsx';
 import { can } from '../session.ts';
 import { useAdminPartCategories, useAdminParts } from './queries.ts';
@@ -24,6 +25,7 @@ export function PartsPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <Link to="/admin/part/kategori" className={buttonClass('secondary')}>Kategori part</Link>
+            <Link to="/admin/part/istilah" className={buttonClass('secondary')}>Istilah pencarian</Link>
             {can(user, 'parts.create') && (
               <Link to="/admin/part/baru" className={buttonClass()}><Plus className="size-4" aria-hidden /> Tambah part</Link>
             )}
@@ -42,6 +44,7 @@ export function PartsPage() {
           <option value="">Semua</option>
           <option value="active">Aktif</option>
           <option value="no-price">Belum ada harga</option>
+          <option value="discontinued">Discontinue</option>
           <option value="inactive">Nonaktif</option>
         </SelectField>
       </div>
@@ -62,7 +65,7 @@ export function PartsPage() {
                   <Link to={`/admin/part/${p.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-canvas">
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2 font-mono text-sm font-semibold">
-                        {p.partNumber} {!p.isActive && <Badge tone="warning">Nonaktif</Badge>}
+                        {p.partNumber} {!p.isActive && <Badge tone="warning">Nonaktif</Badge>} {p.isDiscontinued && <DiscontinuedBadge />}
                       </span>
                       <span className="mt-0.5 block break-words">{p.name}</span>
                       {p.category && <span className="block text-sm text-muted">{p.category.name}</span>}

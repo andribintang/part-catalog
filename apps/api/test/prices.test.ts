@@ -115,6 +115,37 @@ describe('impor', () => {
     expect(report).toContain('Harga harus lebih dari 0');
   });
 
+  it('status Discontinue mengikuti daftar yang berlaku, dan bertahan bila file berikutnya tidak menyebutkannya', async () => {
+    const agent = await as('super_admin');
+    const publish = async (period: string, header: string, rows: string[], scope = 'full') => {
+      const { id } = await add(agent, { period, effectiveFrom: `${period}-01`, scope });
+      const batch = await upload(agent, id, Buffer.from([header, ...rows].join('\n')));
+      await agent.post(`${IMPORTS}/${batch.id}/commit`).send({}).expect(200);
+      await runJobs();
+      await agent.post(`${LISTS}/${id}/publish`).expect(200);
+      return { id, batch };
+    };
+    const statusOf = async (n: string) => (await client().get(`/api/v1/parts/${n}`)).body.data.isDiscontinued;
+    const HEADER = 'Part Number;Part Name;HET;Status Aktif';
+    const first = await publish('2025-01', HEADER, ['UJI-000-A01;A;1000;Aktif', 'UJI-000-A02;B;2000;Discontinue', 'UJI-000-A03;C;3000;Entah', 'UJI-000-A04;D;4000;Discontinue', 'UJI-000-A04;D;4000;Aktif']);
+    expect(first.batch).toMatchObject({ mapping: { status: 3 }, summary: { valid: 3, warning: 1, skipped: 1, discontinued: 1 } });
+    expect((await rowsOf(agent, first.batch.id)).find((r) => r.status === 'warning')!.message).toContain('Entah');
+    expect(await Promise.all(['A01', 'A02', 'A03', 'A04'].map((n) => statusOf(`UJI000${n}`)))).toEqual([false, true, false, false]);
+    expect((await agent.get('/api/v1/admin/parts?status=discontinued')).body.data).toHaveLength(1);
+    expect((await client().get('/api/v1/prices?period=2025-01&q=a02')).body.data[0].isDiscontinued).toBe(true);
+
+    // Tanpa kolom status: harga berubah, statusnya tetap.
+    await publish('2025-02', 'Part Number;Part Name;HET', ['UJI-000-A01;A;1100', 'UJI-000-A02;B;2200']);
+    expect([await priceOf('UJI000A02'), await statusOf('UJI000A02')]).toEqual([2200, true]);
+    const third = await publish('2025-03', HEADER, ['UJI-000-A01;A;1100;Discontinue', 'UJI-000-A02;B;2200;Aktif'], 'partial');
+    expect([await statusOf('UJI000A01'), await statusOf('UJI000A02')]).toEqual([true, false]);
+    // Harga yang sama pun tetap memperbarui status, dan pembatalan mengembalikannya.
+    await agent.post(`${LISTS}/${third.id}/unpublish`).expect(200);
+    expect([await statusOf('UJI000A01'), await statusOf('UJI000A02')]).toEqual([false, true]);
+    await refreshPrices();
+    expect(await statusOf('UJI000A02')).toBe(true);
+  });
+
   it('meminta pemetaan kolom bila judulnya tidak dikenal, lalu mengingatnya bulan berikutnya', async () => {
     const agent = await as('price_admin');
     const { id } = await add(agent);

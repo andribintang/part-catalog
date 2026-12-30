@@ -49,9 +49,9 @@ export const pricePublicRoutes = Router()
     await sendCsv<Row>(
       res,
       `daftar-harga-${todayWib()}.csv`,
-      ['Part Number', 'Nama', 'Kategori', 'HET', 'Berlaku sejak'],
+      ['Part Number', 'Nama', 'Kategori', 'HET', 'Berlaku sejak', 'Status'],
       (last) => queries.exportPage(last?.id ?? 0),
-      (r) => [r.partNumber, r.name, r.category, r.het, r.effectiveFrom],
+      (r) => [r.partNumber, r.name, r.category, r.het, r.effectiveFrom, r.isDiscontinued ? 'Discontinue' : null],
     );
   });
 

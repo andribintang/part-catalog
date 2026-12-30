@@ -7,12 +7,14 @@ import {
   type PriceHistoryRow,
   type adminPartQuerySchema,
   normalizePartNumber,
+  wordsOf,
 } from '@pkh/shared';
 import type { z } from 'zod';
 import { notFound } from '../../middleware/errors.ts';
 import { select } from '../../services/db.ts';
 import { photoUrls } from '../../services/images.ts';
 import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
+import { loadSynonyms, toUnits, unitConditions } from '../search/synonyms.ts';
 
 export interface PartRow {
   id: number;
@@ -24,10 +26,11 @@ export interface PartRow {
   het: number | null;
   effectiveFrom: string | null;
   period: string | null;
+  isDiscontinued: number;
 }
 
 export const PART_COLUMNS = `p.id, p.part_number AS partNumber, p.name, p.image_path AS imagePath, c.id AS categoryId, c.name AS categoryName,
-  p.current_het AS het, p.current_het_from AS effectiveFrom, l.period`;
+  p.current_het AS het, p.current_het_from AS effectiveFrom, l.period, p.is_discontinued AS isDiscontinued`;
 export const PART_FROM = `FROM spare_parts p LEFT JOIN spare_part_categories c ON c.id = p.category_id
   LEFT JOIN price_lists l ON l.id = p.current_price_list_id`;
 
@@ -40,18 +43,18 @@ export const presentPart = (r: PartRow): PartSummary => ({
   het: r.het,
   effectiveFrom: r.effectiveFrom,
   period: r.period,
+  isDiscontinued: !!r.isDiscontinued,
 });
 
-/** Cocok bila nomornya memuat teks itu, atau namanya memuat semua katanya. Memakai alias `p`. */
-export function partFilter(q: string) {
+/** Cocok bila nomornya memuat teks itu, atau namanya memuat semua kata atau padanannya. Memakai alias `p`. */
+export async function partFilter(q: string) {
   if (!q) return { sql: '', values: {} };
-  const words = q.split(/\s+/).slice(0, 8);
-  const names = words.map((_, i) => `p.name LIKE :word${i}`).join(' AND ');
+  const { conditions, values } = unitConditions(toUnits(wordsOf(q).slice(0, 8), await loadSynonyms()), false);
   return {
-    sql: `AND (p.part_number_norm LIKE :number OR (${names}))`,
+    sql: `AND (p.part_number_norm LIKE :number OR (${conditions.join(' AND ') || 'FALSE'}))`,
     values: {
       number: likePattern(normalizePartNumber(q).replace(/[^\x20-\x7e]/g, '') || q.replace(/[^\x20-\x7e]/g, '?')),
-      ...Object.fromEntries(words.map((w, i) => [`word${i}`, likePattern(w)])),
+      ...values,
     },
   };
 }
@@ -118,10 +121,10 @@ export async function getPublicPart(norm: string): Promise<PartDetail> {
 
 /* ---------- Admin ---------- */
 
-const STATUS = { active: 'AND p.is_active', inactive: 'AND NOT p.is_active', 'no-price': 'AND p.is_active AND p.current_het IS NULL' };
+const STATUS = { active: 'AND p.is_active', inactive: 'AND NOT p.is_active', 'no-price': 'AND p.is_active AND p.current_het IS NULL', discontinued: 'AND p.is_discontinued' };
 
 export async function listAdminParts(query: z.infer<typeof adminPartQuerySchema>) {
-  const filter = partFilter(query.q);
+  const filter = await partFilter(query.q);
   const where = `WHERE TRUE ${filter.sql} ${query.category ? 'AND p.category_id = :category' : ''} ${query.status ? STATUS[query.status] : ''}`;
   const values = { ...filter.values, category: query.category };
   const [rows, [count]] = await Promise.all([

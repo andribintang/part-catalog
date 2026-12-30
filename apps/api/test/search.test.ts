@@ -5,7 +5,7 @@ import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, SparePart
 import { matchParts } from '../src/jobs/match-parts.ts';
 import { typoDistance } from '../src/modules/search/words.ts';
 import { findPartNumbers } from '../src/services/find-part-numbers.ts';
-import { client } from './helpers.ts';
+import { client, loginAs, makeUser, resetUsers } from './helpers.ts';
 
 // Nomor dan nama di sini rekaan khusus tes.
 async function reset() {
@@ -14,6 +14,7 @@ async function reset() {
   for (const table of ['price_list_items', 'price_lists', 'spare_parts']) await sequelize.query(`DELETE FROM ${table}`);
   await Catalog.update({ currentVersionId: null }, { where: {} });
   for (const table of ['catalog_versions', 'catalogs', 'motorcycle_variants', 'motorcycle_models']) await sequelize.query(`DELETE FROM ${table}`);
+  await resetUsers();
 }
 const search = async (q: string): Promise<SearchResult> => (await client().get('/api/v1/search').query({ q }).expect(200)).body.data;
 const numbers = async (q: string) => (await search(q)).parts.map((p) => p.partNumber);
@@ -76,6 +77,48 @@ describe('pencarian global', () => {
     expect(typo.parts).toHaveLength(2);
     expect((await search('xyzxyz')).parts).toEqual([]);
     expect(await numbers('nonaktif')).toEqual([]);
+  });
+
+  it('istilah Indonesia menemukan nama resmi, sebagai kata utuh, dan bisa dipadukan', async () => {
+    const extra = ['BATTERY (GTZ6V)', 'COVER, BATTERY', 'BAND COMP., AKIRA', 'PLUG, SPARK', 'BUSH, GUIDE', 'COIL COMP', 'GASKET, OIL PAN'];
+    const numbersOf = extra.map((_, i) => `88888-UJ${i}-000`);
+    await SparePart.bulkCreate(extra.map((name, i) => ({ partNumber: numbersOf[i]!, partNumberNorm: numbersOf[i]!.replaceAll('-', ''), name })));
+    const found = async (q: string) => (await search(q)).parts.map((p) => p.name);
+    try {
+      expect(await found('kampas rem')).toEqual(['PAD SET, FR BRAKE', 'PAD SET, RR BRAKE']);
+      expect(await found('kampas rem depan contoh 125')).toEqual(['PAD SET, FR BRAKE']);
+      expect(await found('kampass rem belakang')).toEqual(['PAD SET, RR BRAKE']);
+      expect(await found('aki')).toEqual(['BATTERY (GTZ6V)', 'COVER, BATTERY']);
+      expect(await found('oli')).toEqual(['GASKET, OIL PAN']);
+      const plug = await search('busi');
+      expect(plug).toMatchObject({ corrected: null, parts: [{ name: 'PLUG, SPARK' }], synonyms: [{ term: 'busi', matches: ['spark plug'] }] });
+      // Tidak ada padanan dan tidak ada barangnya: kosong lebih baik daripada barang lain.
+      expect(await found('ban')).toEqual([]);
+      expect(await found('bush')).toEqual(['BUSH, GUIDE']);
+    } finally {
+      await SparePart.destroy({ where: { partNumber: numbersOf } });
+    }
+  });
+
+  it('istilah dikelola admin dan langsung berlaku', async () => {
+    const url = '/api/v1/admin/search-synonyms';
+    await makeUser('catalog_admin');
+    await makeUser('viewer');
+    const agent = await loginAs('catalog_admin@uji.test');
+    await client().get(url).expect(401);
+    await (await loginAs('viewer@uji.test')).post(url).send({ term: 'gasan', matches: 'throttle' }).expect(403);
+    for (const body of [{ term: '--', matches: 'pad' }, { term: 'gasan', matches: ' , ' }, { term: 'satu dua tiga empat lima', matches: 'pad' }]) await agent.post(url).send(body).expect(422);
+    expect((await agent.post(url).send({ term: 'Kampas  REM', matches: 'pad' })).body.error.fields.term).toBeTruthy();
+    const list = (await agent.post(url).send({ term: 'Tali Gasan', matches: 'Throttle  Cable, , throttle cable' }).expect(201)).body.data as { id: number; term: string; matches: string[] }[];
+    const added = list.find((s) => s.term === 'tali gasan')!;
+    expect(added.matches).toEqual(['throttle cable']);
+    expect(await numbers('tali gasan')).toEqual(['17910-UJ0-900']);
+    expect((await client().get('/api/v1/admin/parts')).status).toBe(401);
+    expect((await agent.get('/api/v1/admin/parts?q=tali%20gasan')).body.data).toHaveLength(1);
+    await agent.put(`${url}/${added.id}`).send({ term: 'tali gasan', matches: 'pad' }).expect(200);
+    expect(await numbers('tali gasan')).toHaveLength(2);
+    await agent.delete(`${url}/${added.id}`).expect(204);
+    expect(await numbers('tali gasan')).toEqual([]);
   });
 
   it('model: part dari katalognya ikut, dengan halaman katalog', async () => {

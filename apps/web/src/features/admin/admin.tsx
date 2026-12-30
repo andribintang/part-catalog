@@ -13,6 +13,7 @@ import { ModelsPage } from './motorcycles/models.tsx';
 import { OverviewPage } from './overview.tsx';
 import { PartCategoriesPage } from './parts/part-categories.tsx';
 import { NewPartPage, PartEditPage } from './parts/part-edit.tsx';
+import { SearchSynonymsPage } from './parts/search-synonyms.tsx';
 import { PartsPage } from './parts/parts.tsx';
 import { ImportPage } from './prices/import-page.tsx';
 import { PriceListPage } from './prices/price-list-detail.tsx';
@@ -56,6 +57,7 @@ export const adminRoutes: RouteObject[] = [
         children: [
           { index: true, element: <PartsPage /> },
           { path: 'kategori', element: <PartCategoriesPage /> },
+          { path: 'istilah', element: <SearchSynonymsPage /> },
           { path: ':id', element: <PartEditPage /> },
           { element: <RequirePermission permission="parts.create" />, children: [{ path: 'baru', element: <NewPartPage /> }] },
         ],

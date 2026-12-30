@@ -26,7 +26,7 @@ export const isExportAllowed = async () => (await SystemSetting.findByPk(EXPORT_
 const sortOf = (price: string) => ({ name: 'p.name, p.id', '-name': 'p.name DESC, p.id DESC', het: `${price}, p.id`, '-het': `${price} DESC, p.id DESC` });
 
 export async function listPublicPrices(query: z.infer<typeof publicPriceQuerySchema>) {
-  const filter = partFilter(query.q);
+  const filter = await partFilter(query.q);
   const values: Record<string, unknown> = { ...filter.values, category: query.category, period: query.period, today: todayWib() };
   const where = `WHERE p.is_active ${filter.sql} ${query.category ? 'AND c.slug = :category' : ''}`;
   let from = `FROM spare_parts p JOIN price_lists l ON l.id = p.current_price_list_id LEFT JOIN spare_part_categories c ON c.id = p.category_id ${where}`;
@@ -48,7 +48,7 @@ export async function listPublicPrices(query: z.infer<typeof publicPriceQuerySch
   const [rows, [count]] = await Promise.all([
     select<PartRow>(
       `SELECT p.id, p.part_number AS partNumber, p.name, p.image_path AS imagePath, c.id AS categoryId, c.name AS categoryName,
-         ${price} AS het, l.effective_from AS effectiveFrom, l.period ${from} ORDER BY ${sortOf(price)[query.sort]} LIMIT :limit OFFSET :offset`,
+         ${price} AS het, l.effective_from AS effectiveFrom, l.period, p.is_discontinued AS isDiscontinued ${from} ORDER BY ${sortOf(price)[query.sort]} LIMIT :limit OFFSET :offset`,
       { ...values, ...offsetOf(query) },
     ),
     select<{ total: number }>(`SELECT COUNT(*) AS total ${from}`, values),
@@ -71,8 +71,8 @@ export async function getPriceInfo(): Promise<PriceInfo> {
 }
 
 export const exportPage = (afterId: number) =>
-  select<{ id: number; partNumber: string; name: string; category: string | null; het: number; effectiveFrom: string }>(
-    `SELECT p.id, p.part_number AS partNumber, p.name, c.name AS category, p.current_het AS het, p.current_het_from AS effectiveFrom
+  select<{ id: number; partNumber: string; name: string; category: string | null; het: number; isDiscontinued: number; effectiveFrom: string }>(
+    `SELECT p.id, p.part_number AS partNumber, p.name, c.name AS category, p.current_het AS het, p.is_discontinued AS isDiscontinued, p.current_het_from AS effectiveFrom
      FROM spare_parts p LEFT JOIN spare_part_categories c ON c.id = p.category_id
      WHERE p.id > :afterId AND p.is_active AND p.current_het IS NOT NULL ORDER BY p.id LIMIT 5000`,
     { afterId },

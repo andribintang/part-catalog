@@ -280,7 +280,15 @@ PartCategory.init(
   { sequelize, tableName: 'spare_part_categories' },
 );
 
-/** Kolom current_* sengaja tidak ada di sini: hanya current-prices.ts yang boleh mengubahnya. */
+export class SearchSynonymRow extends Model<InferAttributes<SearchSynonymRow>, InferCreationAttributes<SearchSynonymRow>> {
+  declare id: CreationOptional<number>;
+  declare term: string;
+  /** Padanan di nama part, dipisah ", ". */
+  declare matches: string;
+}
+SearchSynonymRow.init({ id, term: DataTypes.STRING(60), matches: DataTypes.STRING(500) }, { sequelize, tableName: 'search_synonyms' });
+
+/** Kolom current_* dan is_discontinued sengaja tidak ada di sini: hanya current-prices.ts yang boleh mengubahnya. */
 export class SparePart extends Model<InferAttributes<SparePart>, InferCreationAttributes<SparePart>> {
   declare id: CreationOptional<number>;
   declare partNumber: string;

@@ -1,3 +1,4 @@
+import { wordsOf } from '@pkh/shared';
 import { select } from '../../services/db.ts';
 
 /** Jarak salah ketik: huruf kurang, lebih, berbeda, atau dua huruf bersebelahan tertukar. */
@@ -19,8 +20,6 @@ export function typoDistance(a: string, b: string, max: number) {
   }
   return previous[b.length]!;
 }
-
-export const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 let cache: { key: string; words: Map<string, number> } | null = null;
 
@@ -46,10 +45,13 @@ export async function correctWords(tokens: string[], extra: string[]) {
   const corrected = tokens.map((token) => {
     // Angka dan kode tidak ditebak: salah satu digit berarti part yang berbeda.
     if (token.length < 3 || /\d/.test(token) || all.some(([w]) => w.includes(token))) return token;
-    const max = token.length <= 4 ? 1 : 2;
+    // Kata pendek hanya diperbaiki bila hurufnya tertukar. Mengganti satu huruf dari empat hampir selalu menjadi barang lain ("busi", "bush").
+    const short = token.length <= 4;
+    const letters = [...token].sort().join('');
+    const max = short ? 1 : 2;
     let best: { word: string; distance: number; count: number } | null = null;
     for (const [word, count] of all) {
-      if (word.length < 3 || /\d/.test(word)) continue;
+      if (word.length < 3 || /\d/.test(word) || (short && [...word].sort().join('') !== letters)) continue;
       const distance = typoDistance(token, word, max);
       if (distance <= max && (!best || distance < best.distance || (distance === best.distance && count > best.count))) best = { word, distance, count };
     }

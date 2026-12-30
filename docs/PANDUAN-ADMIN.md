@@ -52,9 +52,13 @@ Setelah itu, aplikasi mencocokkan sendiri Part Number di halaman katalog dengan 
 
 Harga tidak diisi di sini, melainkan lewat **Daftar harga**. Di menu ini Anda bisa menambah foto, kategori, kecocokan motor, dan **Digantikan oleh Part Number** bila nomornya sudah berganti. Part yang tidak dijual lagi sebaiknya dinonaktifkan, bukan dihapus.
 
+**Discontinue.** Label ini berasal dari kolom status di file harga, dan ikut berubah saat daftar harga dipublikasikan. Bila file bulan berikutnya tidak memiliki kolom status, label terakhir tetap dipakai. Pilih saringan Status **Discontinue** untuk melihat semuanya.
+
+**Istilah pencarian.** Nama part resmi berbahasa Inggris, sedangkan pelanggan mengetik "kampas rem" atau "aki". Daftar ini menghubungkan keduanya. Tambahkan istilah yang sering dicari tetapi tidak ditemukan, lalu pilih **Coba** untuk melihat hasilnya. Tulis padanannya persis seperti di nama part, termasuk singkatannya; pisahkan dengan koma.
+
 ## Statistik
 
-Lihat **Dicari tetapi tidak ditemukan** secara berkala. Isinya kata yang dicari pelanggan tetapi tidak ada hasilnya, jadi berguna untuk menentukan katalog atau harga yang perlu dilengkapi.
+Lihat **Dicari tetapi tidak ditemukan** secara berkala. Isinya kata yang dicari pelanggan tetapi tidak ada hasilnya, jadi berguna untuk menentukan katalog, harga, atau istilah pencarian yang perlu dilengkapi.
 
 ## Untuk Super Admin
 

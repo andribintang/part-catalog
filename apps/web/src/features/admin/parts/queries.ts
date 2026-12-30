@@ -1,4 +1,4 @@
-import type { AdminPart, AdminPartDetail, PartCategory } from '@pkh/shared';
+import type { AdminPart, AdminPartDetail, PartCategory, SearchSynonym } from '@pkh/shared';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api.ts';
 
@@ -7,6 +7,8 @@ export const useAdminParts = (query: string) =>
 export const useAdminPart = (id: string) => useQuery({ queryKey: ['admin', 'part', id], queryFn: () => api.get<AdminPartDetail>(`/admin/parts/${id}`) });
 export const useAdminPartCategories = () =>
   useQuery({ queryKey: ['admin', 'part-categories'], queryFn: () => api.get<PartCategory[]>('/admin/part-categories') });
+
+export const useSearchSynonyms = () => useQuery({ queryKey: ['admin', 'search-synonyms'], queryFn: () => api.get<SearchSynonym[]>('/admin/search-synonyms') });
 
 /** Setelah part atau harga berubah, data publik di perangkat admin ikut disegarkan. */
 export function useRefreshParts() {
