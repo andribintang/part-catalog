@@ -1,11 +1,11 @@
-import type { PartHit } from '@pkh/shared';
+import type { ModelSummary, PartHit } from '@pkh/shared';
 import { BookOpen, History, SearchX, Tag, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { SearchForm } from '../../components/search-form.tsx';
 import { Button, buttonClass } from '../../components/ui/button.tsx';
 import { Pagination } from '../../components/ui/pagination.tsx';
-import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
+import { Card, EmptyState, ErrorState, PageHeader, SectionTitle, Skeleton } from '../../components/ui/surface.tsx';
 import { useBrand, useConfig } from '../../lib/config.ts';
 import { formatDate, formatNumber } from '../../lib/format.ts';
 import { searches } from '../../lib/library.ts';
@@ -25,6 +25,33 @@ const BrowseLink = () => (
   </Link>
 );
 
+/** Foto model punya latar putih, jadi ditaruh di panel putih miring dan bukan langsung di atas warna gelap. */
+const Hero = ({ model }: { model: ModelSummary | undefined }) => (
+  <section className="relative -mt-6 mb-8 py-9 text-white md:-mt-10 md:py-16">
+    <div className="full-bleed overflow-hidden bg-carbon" aria-hidden>
+      <span className="absolute inset-y-0 -right-10 w-28 -skew-x-24 bg-brand-600 md:right-[6%] md:w-[37%]" />
+      <span className="absolute inset-y-0 right-24 w-3 -skew-x-24 bg-white md:right-[45%] md:w-4" />
+      <span className="absolute inset-y-0 right-30 w-6 -skew-x-24 bg-racing md:right-[47.5%] md:w-10" />
+    </div>
+    <div className="relative grid items-center gap-8 md:grid-cols-[1.15fr_1fr]">
+      <div>
+        <h1 className="display max-w-[11rem] text-4xl text-balance min-[400px]:max-w-[15rem] min-[400px]:text-5xl md:max-w-md md:text-7xl">Temukan part motor Honda dan harganya</h1>
+        <div className="mt-6 max-w-xl text-ink">
+          <SearchForm large />
+        </div>
+      </div>
+      {model && (
+        <Link to={`/motor/${model.slug}`} className="animate-launch group ml-auto hidden w-[84%] md:block">
+          <span className="slant block bg-white">
+            <img src={model.photo!.large} alt={`Foto ${model.name}`} className="aspect-4/3 w-full object-contain px-[17%] transition-transform duration-300 group-hover:scale-104" />
+          </span>
+          <span className="display mt-3 block text-3xl normal-case">{model.name}</span>
+        </Link>
+      )}
+    </div>
+  </section>
+);
+
 export function HomePage() {
   useTitle();
   const { data: config } = useConfig();
@@ -33,24 +60,19 @@ export function HomePage() {
   const updated = (value: string | null | undefined) => (value ? `Diperbarui ${formatDate(value)}` : 'Belum ada data');
   return (
     <div className="space-y-10">
-      <section className="pt-2 md:pt-6">
-        <h1 className="max-w-xl text-3xl font-extrabold tracking-tight text-balance md:text-4xl">
-          Temukan part motor Honda dan harganya
-        </h1>
-        <div className="mt-6 max-w-2xl">
-          <SearchForm large />
-        </div>
-      </section>
+      <Hero model={newest?.data.find((m) => m.photo)} />
 
       <section aria-label="Menu cepat" className="grid gap-3 sm:grid-cols-2">
         {[
-          { to: '/katalog', icon: BookOpen, title: 'Katalog part', note: updated(config?.lastCatalogUpdate) },
-          { to: '/harga', icon: Tag, title: 'Daftar harga (HET)', note: updated(config?.lastPriceUpdate) },
-        ].map(({ to, icon: Icon, title, note }) => (
-          <Link key={to} to={to} className="flex items-center gap-4 rounded-2xl bg-brand-600 p-5 text-white transition-colors hover:bg-brand-700">
+          { to: '/katalog', color: 'bg-brand-600 hover:bg-brand-700', icon: BookOpen, title: 'Katalog part', note: updated(config?.lastCatalogUpdate) },
+          { to: '/harga', color: 'bg-racing hover:bg-[#0f266e]', icon: Tag, title: 'Daftar harga (HET)', note: updated(config?.lastPriceUpdate) },
+        ].map(({ to, color, icon: Icon, title, note }) => (
+          <Link key={to} to={to} className={`group relative flex items-center gap-4 overflow-hidden rounded-2xl p-5 text-white transition-colors ${color}`}>
+            <span className="absolute inset-y-0 right-8 w-10 -skew-x-24 bg-white/10 transition-transform duration-300 group-hover:translate-x-4" aria-hidden />
+            <span className="absolute inset-y-0 right-3 w-3 -skew-x-24 bg-white/10 transition-transform duration-300 group-hover:translate-x-4" aria-hidden />
             <Icon className="size-7 shrink-0" aria-hidden />
             <span>
-              <span className="block text-lg font-bold">{title}</span>
+              <span className="display block text-2xl">{title}</span>
               <span className="text-sm text-white/90">{note}</span>
             </span>
           </Link>
@@ -58,20 +80,20 @@ export function HomePage() {
       </section>
 
       <section>
-        <h2 className="mb-4 text-xl font-bold tracking-tight">Pilih jenis motor</h2>
+        <SectionTitle>Pilih jenis motor</SectionTitle>
         <CategoryGrid />
       </section>
 
       {!!catalogs?.data.length && (
         <section>
-          <h2 className="mb-4 text-xl font-bold tracking-tight">Katalog terbaru</h2>
+          <SectionTitle>Katalog terbaru</SectionTitle>
           <CatalogList catalogs={catalogs.data} />
         </section>
       )}
 
       {!!newest?.data.length && (
         <section>
-          <h2 className="mb-4 text-xl font-bold tracking-tight">Model terbaru</h2>
+          <SectionTitle>Model terbaru</SectionTitle>
           <ModelGrid models={newest.data} />
         </section>
       )}
@@ -154,19 +176,19 @@ function SearchResults({ q }: { q: string }) {
       )}
       {data.models.length > 0 && (
         <section>
-          <h2 className="mb-4 text-lg font-bold">Model motor</h2>
+          <SectionTitle>Model motor</SectionTitle>
           <ModelGrid models={data.models} />
         </section>
       )}
       {data.catalogs.length > 0 && (
         <section>
-          <h2 className="mb-4 text-lg font-bold">Katalog</h2>
+          <SectionTitle>Katalog</SectionTitle>
           <CatalogList catalogs={data.catalogs} />
         </section>
       )}
       {data.meta.total > 0 && (
         <section>
-          <h2 className="mb-4 text-lg font-bold">Spare part <span className="font-normal text-muted">{formatNumber(data.meta.total)}</span></h2>
+          <SectionTitle>Spare part <span className="font-normal text-muted">{formatNumber(data.meta.total)}</span></SectionTitle>
           <Card className="overflow-hidden">
             <ul className="divide-y divide-line">
               {data.parts.map((p) => <li key={p.id}><PartRow part={p} note={noteOf(p)} /></li>)}

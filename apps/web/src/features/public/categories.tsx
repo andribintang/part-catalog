@@ -18,11 +18,11 @@ export function CategoryGrid() {
           <li key={c.id}>
             <Link
               to={`/katalog/${c.slug}`}
-              className="group flex h-20 items-center gap-4 rounded-2xl border border-line bg-white px-4 transition-colors hover:border-zinc-400"
+              className={`race-card group flex h-20 items-center gap-4 px-4 ${c.modelCount ? '' : 'text-muted'}`}
             >
-              <Icon className="size-6 text-brand-600" aria-hidden />
+              <Icon className={`size-6 ${c.modelCount ? 'text-brand-600' : 'text-zinc-400'}`} aria-hidden />
               <span className="flex-1">
-                <span className="block font-semibold">{c.name}</span>
+                <span className="display block text-xl">{c.name}</span>
                 <span className="text-sm text-muted">
                   {c.modelCount ? `${formatNumber(c.modelCount)} model` : 'Belum ada model'}
                 </span>

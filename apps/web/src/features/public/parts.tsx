@@ -7,7 +7,7 @@ import { SaveButton } from '../../components/save-button.tsx';
 import { buttonClass } from '../../components/ui/button.tsx';
 import { SelectField, TextField } from '../../components/ui/field.tsx';
 import { Pagination } from '../../components/ui/pagination.tsx';
-import { Badge, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
+import { Badge, Card, EmptyState, ErrorState, PageHeader, SectionTitle, Skeleton } from '../../components/ui/surface.tsx';
 import { ApiError } from '../../lib/api.ts';
 import { formatDate, formatPeriod, formatRupiah } from '../../lib/format.ts';
 import type { LibraryItem } from '../../lib/library.ts';
@@ -139,21 +139,22 @@ export function PartPage() {
       <div className="flex flex-col gap-6 sm:flex-row">
         {p.photo && <PartPhoto photo={p.photo} name={p.name} size="large" className="aspect-square w-full rounded-2xl sm:w-64" />}
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold tracking-tight break-words">{partTitle(p)}</h1>
+          <h1 className="display text-4xl break-words normal-case">{partTitle(p)}</h1>
           <p className="mt-1 flex items-center gap-1">
             <span className="font-mono text-lg">{p.partNumber}</span>
             <CopyButton text={p.partNumber} label="Salin Part Number" />
           </p>
           {p.category && <p className="text-muted">{p.category.name}</p>}
           <SaveButton item={item!} className="mt-3" />
-          <div className="mt-4 rounded-2xl border border-line bg-white p-5">
-            <p className="text-sm text-muted">Harga Eceran Tertinggi (HET)</p>
+          <div className="relative mt-4 overflow-hidden rounded-2xl bg-carbon p-5 pb-7 text-white">
+            <div className="livery absolute inset-x-0 bottom-0 h-2" aria-hidden />
+            <p className="text-sm text-zinc-300">Harga Eceran Tertinggi (HET)</p>
             {p.het === null ? (
               <p className="mt-1 text-lg font-semibold">Belum ada harga</p>
             ) : (
               <>
-                <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{formatRupiah(p.het)}</p>
-                <p className="mt-1 text-sm text-muted">Berlaku mulai {formatDate(p.effectiveFrom!)}, daftar {formatPeriod(p.period!)}</p>
+                <p className="display mt-2 text-5xl normal-case">{formatRupiah(p.het)}</p>
+                <p className="mt-2 text-sm text-zinc-300">Berlaku mulai {formatDate(p.effectiveFrom!)}, daftar {formatPeriod(p.period!)}</p>
               </>
             )}
           </div>
@@ -187,7 +188,7 @@ export function PartPage() {
 
       {p.replaces?.length > 0 && (
         <section>
-          <h2 className="mb-3 text-xl font-bold tracking-tight">Menggantikan nomor lama</h2>
+          <SectionTitle>Menggantikan nomor lama</SectionTitle>
           <ul className="flex flex-wrap gap-2">
             {p.replaces.map((number) => (
               <li key={number}><Link to={partUrl(number)} className={`${buttonClass('secondary')} font-mono`}>{number}</Link></li>
@@ -198,7 +199,7 @@ export function PartPage() {
 
       {p.models.length > 0 && (
         <section>
-          <h2 className="mb-3 text-xl font-bold tracking-tight">Dipakai pada motor</h2>
+          <SectionTitle>Dipakai pada motor</SectionTitle>
           <ul className="flex flex-wrap gap-2">
             {motorUses(p.models).map((u) => (
               <li key={u.label}><Link to={`/motor/${u.slug}`} className={buttonClass('secondary')}>{u.label}</Link></li>
@@ -209,7 +210,7 @@ export function PartPage() {
 
       {p.catalogPages.length > 0 && (
         <section>
-          <h2 className="mb-3 text-xl font-bold tracking-tight">Tercantum di katalog</h2>
+          <SectionTitle>Tercantum di katalog</SectionTitle>
           <Card>
             <ul className="divide-y divide-line">
               {p.catalogPages.map((c) => (

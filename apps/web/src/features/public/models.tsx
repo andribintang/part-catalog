@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { MotorPhoto } from '../../components/motor-photo.tsx';
 import { SelectField, TextField } from '../../components/ui/field.tsx';
 import { Pagination } from '../../components/ui/pagination.tsx';
-import { Badge, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui/surface.tsx';
+import { Badge, Card, EmptyState, ErrorState, SectionTitle, Skeleton } from '../../components/ui/surface.tsx';
 import { ApiError } from '../../lib/api.ts';
 import { formatCc, formatYears } from '../../lib/format.ts';
 import type { LibraryItem } from '../../lib/library.ts';
@@ -24,11 +24,11 @@ export const ModelGrid = ({ models }: { models: ModelSummary[] }) => (
       <li key={m.id}>
         <Link
           to={`/motor/${m.slug}`}
-          className="flex h-full items-center gap-4 rounded-2xl border border-line bg-white p-3 transition-colors hover:border-zinc-400 sm:flex-col sm:items-stretch"
+          className="race-card flex h-full items-center gap-4 p-3 sm:flex-col sm:items-stretch"
         >
-          <MotorPhoto photo={m.photo} name={m.name} className="size-24 shrink-0 rounded-xl sm:aspect-video sm:h-auto sm:w-full" />
+          <MotorPhoto photo={m.photo} name={m.name} className="size-28 shrink-0 rounded-xl sm:aspect-video sm:h-auto sm:w-full" />
           <span className="min-w-0 flex-1 sm:px-1 sm:pb-1">
-            <span className="block font-semibold break-words">{m.name}</span>
+            <span className="display block text-2xl break-words normal-case">{m.name}</span>
             <span className="mt-0.5 block text-sm text-muted">{facts(m) || m.category.name}</span>
             <span className="mt-2 block">
               {m.catalogCount ? <Badge tone="success">Katalog tersedia</Badge> : <Badge>Belum ada katalog</Badge>}
@@ -145,9 +145,12 @@ export function ModelPage() {
         <ChevronLeft className="size-4" aria-hidden /> {m.category.name}
       </Link>
       <div className="grid gap-6 md:grid-cols-2 md:gap-10">
-        <MotorPhoto photo={m.photo} name={m.name} size="large" className="aspect-4/3 w-full rounded-2xl border border-line bg-white" />
+        <div className="self-start overflow-hidden rounded-2xl border border-line">
+          <MotorPhoto photo={m.photo} name={m.name} size="large" className="aspect-4/3 w-full" />
+          <div className="livery h-2" aria-hidden />
+        </div>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight break-words">{m.name}</h1>
+          <h1 className="display text-5xl break-words normal-case md:text-6xl">{m.name}</h1>
           <SaveButton item={item!} className="mt-4" />
           {specs.length > 0 && (
             <dl className="mt-5 divide-y divide-line border-y border-line">
@@ -163,7 +166,7 @@ export function ModelPage() {
       </div>
       {m.variants.length > 0 && (
         <section className="mt-10">
-          <h2 className="mb-4 text-xl font-bold tracking-tight">Tipe dan varian</h2>
+          <SectionTitle>Tipe dan varian</SectionTitle>
           <Card>
             <ul className="divide-y divide-line">
               {m.variants.map((v) => (
@@ -180,7 +183,7 @@ export function ModelPage() {
         </section>
       )}
       <section className="mt-10">
-        <h2 className="mb-4 text-xl font-bold tracking-tight">Katalog part</h2>
+        <SectionTitle>Katalog part</SectionTitle>
         <ModelCatalogs model={m} />
       </section>
     </>
