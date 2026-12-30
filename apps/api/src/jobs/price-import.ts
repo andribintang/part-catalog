@@ -6,7 +6,7 @@ import { env } from '../config/env.ts';
 import { sequelize } from '../database/connection.ts';
 import { PartCategory, PriceImport, PriceList } from '../database/models.ts';
 import { markChanged } from '../modules/prices/comparison.ts';
-import { type Cell, FileProblem, detectColumns, parseHet, parsePartNumber, parseStatus, readTable } from '../modules/prices/parse.ts';
+import { type Cell, FileProblem, cleanName, detectColumns, parseHet, parsePartNumber, parseStatus, readTable } from '../modules/prices/parse.ts';
 import { execute, select } from '../services/db.ts';
 import { uniqueSlug } from '../services/slug.ts';
 import { rematchAllCatalogs } from './queue.ts';
@@ -51,7 +51,7 @@ function checkRow(cells: Cell[], rowNo: number, m: ImportMapping, known: Known):
   if (typeof price === 'string') problems.push(price);
   const discontinued = parseStatus(raw.status);
   if (typeof discontinued === 'string') warnings.push(discontinued);
-  const name = (raw.name === null ? null : String(raw.name).replace(/\s+/g, ' ').slice(0, 190)) ?? (norm && known.get(norm)) ?? null;
+  const name = (raw.name !== null && cleanName(String(raw.name)).slice(0, 190)) || (norm && known.get(norm)) || null;
   if (norm && !name) problems.push('Part baru harus memiliki nama');
   return {
     rowNo,

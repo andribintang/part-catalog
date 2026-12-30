@@ -13,6 +13,22 @@ const toCell = (value: unknown): Cell => {
   return String(value).trim() || null;
 };
 
+/** Karakter ke-128 sampai 191 pada kode halaman DOS (CP437). */
+const DOS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐';
+
+/**
+ * Sebagian nama di file harga resmi pernah salah dibaca sebagai teks DOS: spasi khusus menjadi "┬á",
+ * derajat menjadi "┬░", tanda kali menjadi "├ù". Dikembalikan ke karakter aslinya, lalu spasinya dirapikan.
+ */
+export const cleanName = (text: string) =>
+  text
+    .replace(/([┬├])(.)/gu, (pair, lead: string, next: string) => {
+      const at = DOS.indexOf(next);
+      return at < 0 ? pair : String.fromCharCode(at + (lead === '┬' ? 0x80 : 0xc0));
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+
 function parseCsv(buffer: Buffer): string[][] {
   let text: string;
   try {
