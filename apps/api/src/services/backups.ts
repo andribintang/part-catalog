@@ -135,7 +135,8 @@ export async function restoreBackup(path: string) {
       await execute('SET SESSION foreign_key_checks = 1', {}, transaction);
     }
   });
-  const load = mysqlTool('mysql', [env.DB_NAME]);
+  // Indeks teks dibuat ulang di sini; tanpa setelan ini kata yang memuat "a" atau "i" tidak terindeks (lihat migrasi 003).
+  const load = mysqlTool('mysql', ['--init-command=SET SESSION innodb_ft_enable_stopword = OFF', env.DB_NAME]);
   await both(pipeline(createReadStream(path), createGunzip(), load.stdin), load.finished);
   // Login lama tidak boleh hidup lagi, dan pekerjaan yang sudah lewat tidak perlu diulang.
   await execute('DELETE FROM sessions');

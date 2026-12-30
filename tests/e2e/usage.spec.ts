@@ -71,7 +71,22 @@ test('notifikasi bisa diaktifkan, diterima, dan dimatikan', async ({ page, conte
   );
   await cdp.send('ServiceWorker.enable');
   const data = JSON.stringify({ title: 'Katalog diperbarui', body: 'Contoh Uji', url: '/harga', icon: '/icon-192.png' });
+  // getNotifications membuang notifikasi yang sudah tercatat tetapi belum sempat ditampilkan Chromium,
+  // jadi baru dibaca setelah service worker selesai menampilkannya.
+  const worker = context.serviceWorkers()[0]!;
+  await worker.evaluate(() => {
+    const scope = globalThis as unknown as { registration: ServiceWorkerRegistration; shown: Promise<void> };
+    const show = scope.registration.showNotification.bind(scope.registration);
+    scope.shown = new Promise((resolve, reject) => {
+      scope.registration.showNotification = (...args) => {
+        const result = show(...args);
+        result.then(resolve, reject);
+        return result;
+      };
+    });
+  });
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: baseURL!, registrationId: await registration, data });
+  await worker.evaluate(() => (globalThis as unknown as { shown: Promise<void> }).shown);
   await expect
     .poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body, n.data.url])))
     .toEqual([['Katalog diperbarui', 'Contoh Uji', '/harga']]);

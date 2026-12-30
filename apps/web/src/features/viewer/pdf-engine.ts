@@ -9,7 +9,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 // Diunduh bersamaan sejak awal, bukan berurutan setelah data katalog tiba.
 const loadViewer = () => import('pdfjs-dist/web/pdf_viewer.mjs');
 void loadViewer().catch(() => {});
-void fetch(workerUrl).catch(() => {});
+const worker = new pdfjs.PDFWorker();
 
 export type Engine = Awaited<ReturnType<typeof openPdf>>;
 export const MIN_SCALE = 0.25;
@@ -60,8 +60,9 @@ export async function openPdf(container: HTMLDivElement, url: string, initialPag
   const assets = `/pdfjs/${pdfjs.version}`;
   const task = pdfjs.getDocument({
     url,
+    worker,
     // Hanya potongan yang dibutuhkan yang diunduh, bukan seluruh file.
-    rangeChunkSize: 256 * 1024,
+    rangeChunkSize: 128 * 1024,
     disableStream: true,
     disableAutoFetch: true,
     wasmUrl: `${assets}/wasm/`,
