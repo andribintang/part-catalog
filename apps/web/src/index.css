@@ -47,3 +47,31 @@
 .pdfViewer.removePageBorders .page {
   margin: 0 auto 8px;
 }
+
+/* Angka di gambar dan baris daftar part yang bisa diklik. */
+.pdfViewer .spots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+.pdfViewer .spots span {
+  position: absolute;
+  border-radius: 3px;
+}
+.pdfViewer .spots .mark {
+  outline: 2px solid rgb(37 99 235 / 0.14);
+  background: rgb(37 99 235 / 0.14);
+}
+.pdfViewer .spots .mark[data-selected] {
+  background: rgb(255 196 0 / 0.7);
+  outline: 3px solid var(--color-brand-600);
+  outline-offset: 2px;
+}
+.pdfViewer .spots .row {
+  background: rgb(255 196 0 / 0.5);
+}
+.on-spot,
+.on-spot .textLayer * {
+  cursor: pointer !important;
+}

@@ -223,21 +223,46 @@ export async function getPublicPart(norm: string): Promise<PartDetail> {
   return { ...part!, ...usage.get(row.id)! };
 }
 
-/** Part di satu halaman katalog, sesuai urutan tercetaknya. Halaman yang hanya berisi gambar memakai daftar di halaman sesudahnya. */
+/** Daftar satu gambar bisa bersambung ke beberapa halaman berurutan dengan kode kelompok yang sama. */
+const MAX_GROUP_PAGES = 8;
+
+async function pagesOfGroup(versionId: number, page: number) {
+  const rows = await select<{ page: number; code: string | null }>(
+    `SELECT page_number AS page, JSON_UNQUOTE(NULLIF(spots->'$.group', CAST('null' AS JSON))) AS code FROM catalog_pages
+     WHERE version_id = :versionId AND page_number BETWEEN :from AND :to`,
+    { versionId, from: page - MAX_GROUP_PAGES, to: page + MAX_GROUP_PAGES },
+  );
+  const codes = new Map(rows.map((r) => [r.page, r.code]));
+  const code = codes.get(page);
+  const pages = [page];
+  if (!code) return pages;
+  while (codes.get(pages[0]! - 1) === code) pages.unshift(pages[0]! - 1);
+  while (codes.get(pages.at(-1)! + 1) === code) pages.push(pages.at(-1)! + 1);
+  return pages;
+}
+
+/** Part untuk gambar di satu halaman katalog, sesuai urutan tercetaknya. Halaman yang hanya berisi gambar memakai daftar di halaman sesudahnya. */
 export async function partsOfPage(versionId: number, page: number): Promise<PageParts> {
+  const group = await pagesOfGroup(versionId, page);
   const rows = await select<PartRow & { page: number; norm: string }>(
     `SELECT ${PART_COLUMNS}, g.page_number AS page, p.part_number_norm AS norm ${PART_FROM}
      JOIN catalog_part_refs r ON r.spare_part_id = p.id JOIN catalog_pages g ON g.id = r.page_id
-     WHERE g.version_id = :versionId AND g.page_number IN (:page, :page + 1) AND p.is_active`,
-    { versionId, page },
+     WHERE g.version_id = :versionId AND g.page_number IN (:pages) AND p.is_active ORDER BY g.page_number`,
+    { versionId, pages: [...group, page + 1] },
   );
-  const shown = rows.some((r) => r.page === page) ? page : page + 1;
-  const parts = rows.filter((r) => r.page === shown);
-  if (!parts.length) return { page, parts: [] };
-  const [text] = await select<{ text: string }>('SELECT text_content AS text FROM catalog_pages WHERE version_id = :versionId AND page_number = :shown', { versionId, shown });
-  const squashed = normalizePartNumber(text!.text);
-  const position = new Map(parts.map((p) => [p.id, squashed.indexOf(p.norm)]));
-  return { page: shown, parts: await presentParts(parts.sort((a, b) => position.get(a.id)! - position.get(b.id)!)) };
+  const inGroup = rows.filter((r) => group.includes(r.page));
+  const found = inGroup.length ? inGroup : rows;
+  const parts = [...new Map(found.toReversed().map((r) => [r.id, r])).values()];
+  const pages = [...new Set(found.map((r) => r.page))];
+  if (!pages.length) return { page, pages, parts: [] };
+  const texts = await select<{ page: number; text: string }>(
+    'SELECT page_number AS page, text_content AS text FROM catalog_pages WHERE version_id = :versionId AND page_number IN (:pages)',
+    { versionId, pages },
+  );
+  const squashed = new Map(texts.map((t) => [t.page, normalizePartNumber(t.text)]));
+  const position = new Map(parts.map((p) => [p.id, squashed.get(p.page)!.indexOf(p.norm)]));
+  parts.sort((a, b) => a.page - b.page || position.get(a.id)! - position.get(b.id)!);
+  return { page: pages.includes(page) ? page : pages[0]!, pages, parts: await presentParts(parts) };
 }
 
 /* ---------- Admin ---------- */

@@ -2,6 +2,7 @@ import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import 'pdfjs-dist/web/pdf_viewer.css';
+import { attachSpots } from './spots.ts';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 // Komponen viewer PDF.js mencari pustaka intinya di sini.
@@ -116,9 +117,12 @@ export async function openPdf(container: HTMLDivElement, url: string, initialPag
     if ('highlights' in CSS) CSS.highlights.delete(HIGHLIGHT);
   });
   attachPinch(container, viewer, signal);
+  const spots = attachSpots(container, signal);
+  eventBus.on('pagerendered', (e: { source: { div: HTMLElement } }) => spots.draw(e.source.div));
 
   return {
     pdf,
+    spots,
     goTo(page: number) {
       viewer.currentPageNumber = page;
     },

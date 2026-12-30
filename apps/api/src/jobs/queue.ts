@@ -7,6 +7,7 @@ export interface JobPayloads {
   'catalog.process': { versionId: number };
   'catalog.ocr': { versionId: number };
   'catalog.match': { versionId: number | null };
+  'catalog.spots': { versionId: number };
   'push.announce': { since: string };
   'backup.run': { kind: BackupKind };
   'import.validate': { batchId: number };
@@ -29,6 +30,14 @@ export const rematchAllCatalogs = (transaction: Transaction) =>
     `INSERT INTO jobs (type, payload_json) SELECT 'catalog.match', '{"versionId":null}' FROM DUAL WHERE NOT EXISTS (
        SELECT 1 FROM jobs WHERE type = 'catalog.match' AND status = 'queued' AND JSON_TYPE(payload_json->'$.versionId') = 'NULL')`,
     { transaction },
+  );
+
+/** Katalog yang diunggah sebelum angka di gambarnya bisa diklik. Dipanggil saat worker menyala. */
+export const enqueueMissingSpots = () =>
+  sequelize.query(
+    `INSERT INTO jobs (type, payload_json) SELECT 'catalog.spots', JSON_OBJECT('versionId', v.id) FROM catalog_versions v
+     WHERE v.process_status = 'ready' AND v.refs_total IS NULL AND NOT EXISTS (
+       SELECT 1 FROM jobs j WHERE j.type = 'catalog.spots' AND j.status = 'queued' AND j.payload_json->'$.versionId' = v.id)`,
   );
 
 interface JobRow {
@@ -63,6 +72,8 @@ export async function processNextJob(handlers: JobHandlers) {
   } catch (error) {
     logger.error({ err: error, job: job.id, type: job.type }, 'Tugas gagal');
     const attempts = job.attempts + 1;
+    const sql = attempts >= MAX_ATTEMPTS && ABANDONED[job.type];
+    if (sql) await sequelize.query(sql, { replacements: { ...job.payload, message: 'Pemrosesan gagal setelah beberapa kali dicoba.' } });
     await sequelize.query(
       'UPDATE jobs SET status = ?, last_error = ?, run_after = DATE_ADD(NOW(3), INTERVAL ? SECOND) WHERE id = ?',
       { replacements: [attempts >= MAX_ATTEMPTS ? 'failed' : 'queued', String(error).slice(0, 1000), attempts * 30, job.id] },
@@ -75,6 +86,8 @@ export async function processNextJob(handlers: JobHandlers) {
 const ABANDONED: Partial<Record<JobType, string>> = {
   'catalog.process': "UPDATE catalog_versions SET process_status = 'failed', process_error = :message WHERE id = :versionId",
   'catalog.ocr': "UPDATE catalog_versions SET process_status = 'ready', process_error = :message WHERE id = :versionId",
+  // Katalog tetap terbaca penuh; hanya angkanya yang tidak bisa diklik.
+  'catalog.spots': 'UPDATE catalog_versions SET refs_total = 0, refs_found = 0 WHERE id = :versionId',
   'import.validate': "UPDATE import_batches SET status = 'failed', error_message = :message WHERE id = :batchId",
   'import.commit': "UPDATE import_batches SET status = 'ready', error_message = :message WHERE id = :batchId",
 };

@@ -1,4 +1,4 @@
-import type { PageHit, PageParts, ViewerDocument } from '@pkh/shared';
+import { type CatalogSpots, type PageHit, type PageParts, type ViewerDocument, normalizePartNumber } from '@pkh/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -7,6 +7,7 @@ import { Skeleton } from '../../components/ui/surface.tsx';
 import { api } from '../../lib/api.ts';
 import { formatNumber } from '../../lib/format.ts';
 import { PartRow } from '../public/parts.tsx';
+import { type Selection, refsByNumber, selectRef } from './spots.ts';
 
 const FULL = 'inset-0 md:w-72';
 /** Di HP hanya menutupi bagian bawah, supaya gambar di katalog tetap terlihat. */
@@ -59,23 +60,43 @@ export function ThumbnailPanel({ doc, page, onSelect, onClose }: { doc: ViewerDo
 /** Selama digulir nomor halaman terus berubah; daftar baru diminta setelah berhenti. */
 const SETTLE_MS = 300;
 
-export function PartsPanel({ path, page, onSelect, onClose }: { path: string; page: number; onSelect: (page: number) => void; onClose: () => void }) {
+const joinPages = (pages: number[]) => (pages.length > 1 ? `${pages.slice(0, -1).join(', ')} dan ${pages.at(-1)}` : String(pages[0]));
+
+export function PartsPanel({ path, page: visiblePage, spots, selection, onSelection, onSelect, onClose }: {
+  path: string;
+  page: number;
+  spots: CatalogSpots | undefined;
+  selection: Selection | null;
+  onSelection: (selection: Selection) => void;
+  onSelect: (page: number) => void;
+  onClose: () => void;
+}) {
+  // Angka yang diketuk bisa berada di halaman lain yang juga terlihat di layar.
+  const page = selection?.page ?? visiblePage;
   const [settled, setSettled] = useState(page);
   useEffect(() => {
     const timer = setTimeout(() => setSettled(page), SETTLE_MS);
     return () => clearTimeout(timer);
   }, [page]);
+  const shown = selection?.page ?? settled;
   const { data, error, isPlaceholderData, refetch } = useQuery({
-    queryKey: ['page-parts', path, settled],
-    queryFn: () => api.get<PageParts>(path.replace('{page}', String(settled))),
+    queryKey: ['page-parts', path, shown],
+    queryFn: () => api.get<PageParts>(path.replace('{page}', String(shown))),
     placeholderData: keepPreviousData,
   });
   const list = useRef<HTMLDivElement>(null);
-  // Jangan dikembalikan, alasannya sama dengan scrollIntoView di atas.
-  useEffect(() => void list.current?.scrollTo(0, 0), [data]);
+  useEffect(() => {
+    const chosen = list.current?.querySelector('[data-selected]');
+    // Jangan dikembalikan, alasannya sama dengan scrollIntoView di atas.
+    if (chosen) void chosen.scrollIntoView({ block: 'center' });
+    else if (!selection) void list.current?.scrollTo(0, 0);
+  }, [data, selection]);
+  const refs = spots ? refsByNumber(spots, shown) : new Map<string, number>();
+  const isChosen = (partNumber: string) => !!selection?.numbers.includes(normalizePartNumber(partNumber));
+  const unlisted = data && !isPlaceholderData ? (selection?.numbers.filter((n) => !data.parts.some((p) => normalizePartNumber(p.partNumber) === n)) ?? []) : [];
   return (
     <Panel sheet title="Part & harga" onClose={onClose}>
-      <div ref={list} aria-live="polite" aria-busy={isPlaceholderData || settled !== page} className={`flex-1 overflow-y-auto overscroll-contain ${isPlaceholderData ? 'opacity-50' : ''}`}>
+      <div ref={list} aria-live="polite" aria-busy={isPlaceholderData || shown !== page} className={`flex-1 overflow-y-auto overscroll-contain ${isPlaceholderData ? 'opacity-50' : ''}`}>
         {error ? (
           <div className="p-4 text-sm">
             <p>{navigator.onLine ? 'Daftar part gagal dimuat.' : 'Harga perlu koneksi internet. Katalognya tetap bisa dibaca.'}</p>
@@ -83,11 +104,23 @@ export function PartsPanel({ path, page, onSelect, onClose }: { path: string; pa
           </div>
         ) : !data ? (
           <Skeleton className="m-4 h-32" />
-        ) : data.parts.length ? (
+        ) : data.parts.length || unlisted.length ? (
           <>
+            {unlisted.length > 0 && (
+              <div data-selected className="border-b border-line bg-amber-50 px-4 py-3 text-sm text-amber-950 md:px-5">
+                {unlisted.map((n) => (
+                  <p key={n}>
+                    {selection!.ref !== null && `Nomor ${selection!.ref}: `}<span className="font-mono font-semibold">{n}</span> belum ada di daftar harga.
+                  </p>
+                ))}
+              </div>
+            )}
             <div className="border-b border-line bg-canvas px-4 py-2 text-sm text-muted md:px-5">
-              {data.page === settled ? (
-                `${formatNumber(data.parts.length)} part di halaman ${data.page}`
+              {!data.parts.length || data.page === shown ? (
+                <>
+                  {formatNumber(data.parts.length)} part di halaman {joinPages(data.pages?.length ? data.pages : [data.page])}
+                  {refs.size > 0 && <span className="block">Ketuk angka di gambar atau baris daftar untuk melihat harganya.</span>}
+                </>
               ) : (
                 <>
                   Daftar part ada di halaman berikutnya.{' '}
@@ -96,7 +129,20 @@ export function PartsPanel({ path, page, onSelect, onClose }: { path: string; pa
               )}
             </div>
             <ul className="divide-y divide-line">
-              {data.parts.map((p) => <li key={p.id}><PartRow part={p} /></li>)}
+              {data.parts.map((p) => {
+                const ref = refs.get(normalizePartNumber(p.partNumber));
+                const chosen = isChosen(p.partNumber);
+                return (
+                  <li key={p.id} data-selected={chosen || undefined} aria-current={chosen || undefined} className={`flex items-stretch ${chosen ? 'bg-amber-100 shadow-[inset_4px_0_0_var(--color-brand-600)]' : ''}`}>
+                    {ref !== undefined && (
+                      <button type="button" aria-label={`Tunjukkan nomor ${ref} di gambar`} onClick={() => onSelection(selectRef(spots!, shown, ref))} className="group/ref grid w-12 shrink-0 place-items-center">
+                        <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold tabular-nums ${chosen ? 'bg-brand-600 text-white' : 'bg-canvas text-ink group-hover/ref:bg-line'}`}>{ref}</span>
+                      </button>
+                    )}
+                    <div className={`min-w-0 flex-1 ${ref !== undefined ? '[&>a]:pl-1' : ''}`}><PartRow part={p} /></div>
+                  </li>
+                );
+              })}
             </ul>
             <p className="border-t border-line p-4 text-sm text-muted md:px-5">Harga adalah HET terbaru. Nomor yang tidak ada di daftar harga tidak ditampilkan di sini.</p>
           </>

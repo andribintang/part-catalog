@@ -1,4 +1,4 @@
-import type { CatalogDetail, PageHit, ViewerDocument } from '@pkh/shared';
+import type { CatalogDetail, CatalogSpots, PageHit, ViewerDocument } from '@pkh/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronLeft, ChevronUp, Download, Expand, ImageDown, LayoutGrid, Link2, type LucideIcon, Maximize, MoveHorizontal, Search, Shrink, Tag, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -17,6 +17,7 @@ import { useCatalog } from '../public/queries.ts';
 import { DownloadDialog } from './download-dialog.tsx';
 import { PartsPanel, SearchPanel, ThumbnailPanel } from './panels.tsx';
 import { type Engine, MAX_SCALE, MIN_SCALE, openPdf } from './pdf-engine.ts';
+import { type Selection, isPageVisible } from './spots.ts';
 import { ShareDialog } from './share-dialog.tsx';
 
 const ToolButton = ({ icon: Icon, label, onClick, disabled, pressed, className = '' }: { icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean; pressed?: boolean; className?: string }) => (
@@ -71,13 +72,27 @@ function Viewer({ doc, catalog, slug, backTo, initialPage, partsOpen, onView }: 
   const [notice, setNotice] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('cari') ?? '');
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const { data: spots } = useQuery({
+    // Alamat file ikut menjadi kunci, supaya letaknya selalu dari versi yang sedang dibaca.
+    queryKey: ['spots', doc.spotsPath, doc.fileUrl],
+    queryFn: () => api.get<CatalogSpots>(doc.spotsPath!),
+    enabled: !!doc.spotsPath && doc.textStatus !== 'none',
+    staleTime: Infinity,
+  });
   /** Halaman yang dituju saat PDF selesai dibuka; bisa berubah selama menunggu. */
   const start = useRef(initialPage);
   useTitle(doc.title);
 
   useEffect(() => {
     const abort = new AbortController();
-    openPdf(container.current!, doc.fileUrl, () => start.current, { onPage: setPage, onScale: (scale, mode) => setZoom({ scale, mode }) }, abort.signal).then(
+    const box = container.current!;
+    const showPage = (n: number) => {
+      setPage(n);
+      // Sorotan dilepas setelah pembaca berpindah dari gambar itu.
+      setSelection((s) => (s && !isPageVisible(box, s.page) ? null : s));
+    };
+    openPdf(box, doc.fileUrl, () => start.current, { onPage: showPage, onScale: (scale, mode) => setZoom({ scale, mode }) }, abort.signal).then(
       (e) => !abort.signal.aborted && setEngine(e),
       () => !abort.signal.aborted && setError(true),
     );
@@ -90,6 +105,18 @@ function Viewer({ doc, catalog, slug, backTo, initialPage, partsOpen, onView }: 
   useEffect(() => onView(page, panel === 'parts'), [page, panel, onView]);
   useEffect(() => engine?.search(query), [engine, query]);
   useEffect(() => {
+    if (!spots) return;
+    engine?.spots.set(spots, (picked) => {
+      setSelection(picked);
+      setPanel('parts');
+    });
+  }, [engine, spots]);
+  useEffect(() => {
+    // Menunggu panel terbuka: lebar halaman ikut berubah.
+    const timer = setTimeout(() => engine?.spots.select(selection), 60);
+    return () => clearTimeout(timer);
+  }, [engine, selection]);
+  useEffect(() => {
     const sync = () => setFullscreen(document.fullscreenElement !== null);
     document.addEventListener('fullscreenchange', sync);
     return () => document.removeEventListener('fullscreenchange', sync);
@@ -101,6 +128,7 @@ function Viewer({ doc, catalog, slug, backTo, initialPage, partsOpen, onView }: 
   }, [notice]);
 
   const goTo = (n: number) => {
+    setSelection(null);
     if (engine) engine.goTo(n);
     else {
       start.current = n;
@@ -110,7 +138,14 @@ function Viewer({ doc, catalog, slug, backTo, initialPage, partsOpen, onView }: 
     if (window.innerWidth < 768 && panel !== 'parts') setPanel(null);
   };
   const toggleFullscreen = () => void (fullscreen ? document.exitFullscreen() : root.current!.requestFullscreen()).catch(() => {});
-  const togglePanel = (name: 'pages' | 'search' | 'parts') => setPanel(panel === name ? null : name);
+  const closePanel = () => {
+    setPanel(null);
+    setSelection(null);
+  };
+  const togglePanel = (name: 'pages' | 'search' | 'parts') => {
+    setPanel(panel === name ? null : name);
+    setSelection(null);
+  };
 
   async function shareLink() {
     const url = `${window.location.origin}/baca/${slug}?hal=${page}`;
@@ -150,10 +185,10 @@ function Viewer({ doc, catalog, slug, backTo, initialPage, partsOpen, onView }: 
         {panel === 'search' && (
           <SearchPanel doc={doc} onQuery={setQuery} onSelect={goTo} onClose={() => setPanel(null)} searchOffline={(q) => searchInPdf(engine, q)} />
         )}
-        {panel === 'parts' && doc.partsPath && <PartsPanel path={doc.partsPath} page={page} onSelect={goTo} onClose={() => setPanel(null)} />}
+        {panel === 'parts' && doc.partsPath && <PartsPanel path={doc.partsPath} page={page} spots={spots} selection={selection} onSelection={setSelection} onSelect={goTo} onClose={closePanel} />}
         <div className="relative min-w-0 flex-1 bg-zinc-200">
           {/* PDF.js mewajibkan wadah berposisi absolut. */}
-          <div ref={container} tabIndex={0} aria-label="Isi katalog" className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto overscroll-contain outline-none">
+          <div ref={container} tabIndex={0} aria-label="Isi katalog" className={`absolute inset-0 touch-pan-x touch-pan-y overflow-auto overscroll-contain outline-none ${panel === 'parts' ? 'max-md:bottom-[60%]' : ''}`}>
             <div className="pdfViewer" />
           </div>
           {error ? (

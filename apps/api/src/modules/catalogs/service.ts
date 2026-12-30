@@ -194,8 +194,9 @@ export const setPartsFromPage = (req: Request, catalogId: number, versionId: num
       throw fieldError(422, 'VALIDATION', 'partsFromPage', `Katalog ini hanya memiliki ${version.pageCount} halaman`);
     }
     const before = { partsFromPage: version.partsFromPage };
-    await version.update({ partsFromPage }, { transaction });
+    await version.update({ partsFromPage, refsTotal: null, refsFound: null }, { transaction });
     await enqueue('catalog.match', { versionId }, transaction);
+    await enqueue('catalog.spots', { versionId }, transaction);
     await logActivity(req, { action: 'catalog.parts_page_changed', entityType: 'catalog', entityId: catalogId, before, after: { partsFromPage } }, transaction);
   });
 

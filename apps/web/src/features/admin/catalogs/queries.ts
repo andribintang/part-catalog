@@ -14,7 +14,7 @@ export const useAdminCatalog = (id: string) =>
     queryKey: ['admin', 'catalog', id],
     queryFn: () => api.get<AdminCatalogDetail>(`/admin/catalogs/${id}`),
     // Memantau kemajuan worker hanya selama masih ada versi yang diproses.
-    refetchInterval: (q) => (q.state.data?.versions.some((v) => ['pending', 'processing'].includes(v.processStatus)) ? 2000 : false),
+    refetchInterval: (q) => (q.state.data?.versions.some((v) => ['pending', 'processing'].includes(v.processStatus) || (v.processStatus === 'ready' && v.refsTotal === null)) ? 2000 : false),
   });
 
 export const useModelOptions = (q: string) =>

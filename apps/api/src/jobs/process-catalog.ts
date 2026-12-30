@@ -21,7 +21,8 @@ interface PageInfo {
   height: number;
 }
 
-async function inspect(path: string): Promise<PageInfo[]> {
+/** Ukuran tiap halaman seperti yang terlihat, sudah termasuk putarannya. */
+export async function inspect(path: string): Promise<PageInfo[]> {
   let info: string;
   try {
     info = await runTool('pdfinfo', ['-l', '-1', path], { timeoutMinutes: 2 });
@@ -92,10 +93,11 @@ async function savePages(version: CatalogVersion, pages: PageInfo[], texts: stri
       });
     }
     await version.update(
-      { pageCount: pages.length, partsFromPage: findPartsStart(texts), fileSize: size, textStatus, processStatus: 'ready', processError: null },
+      { pageCount: pages.length, partsFromPage: findPartsStart(texts), fileSize: size, textStatus, refsTotal: null, refsFound: null, processStatus: 'ready', processError: null },
       { transaction },
     );
     await enqueue('catalog.match', { versionId: version.id }, transaction);
+    await enqueue('catalog.spots', { versionId: version.id }, transaction);
     // Versi pertama langsung dipakai; versi berikutnya menunggu dipilih admin.
     await Catalog.update({ currentVersionId: version.id }, { where: { id: version.catalogId, currentVersionId: null }, transaction });
   });
