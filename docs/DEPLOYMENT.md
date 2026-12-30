@@ -32,6 +32,8 @@ Aplikasi dipasang di VPS yang juga dipakai aplikasi lain, dengan pola yang sama 
 
 Selama situs ini belum terpasang, alamatnya bisa menampilkan aplikasi lain, karena Nginx memakai situs pertamanya untuk domain yang belum dikenal.
 
+Bila `root` MySQL memakai kata sandi, skrip memakai akun pemeliharaan bawaan Ubuntu, atau menanyakan kata sandinya di terminal.
+
 Skrip aman dijalankan ulang bila berhenti di tengah. Kata sandi database dan kunci notifikasi dibuat acak di server dan hanya disimpan di `/var/www/part-katalog/.env`.
 
 **Bila repo dijadikan privat**, server butuh kunci baca: buat dengan `ssh-keygen`, daftarkan bagian publiknya di GitHub (Settings → Deploy keys, tanpa izin tulis), lalu ubah alamat `origin` ke bentuk SSH.
