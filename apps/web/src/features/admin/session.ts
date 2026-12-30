@@ -1,6 +1,7 @@
 import type { CurrentUser, Permission } from '@pkh/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '../../lib/api.ts';
+import { CONFIG_KEY } from '../../lib/config.ts';
 
 const KEY = ['me'];
 
@@ -21,6 +22,8 @@ export function useSetSession() {
     // Data milik pengguna sebelumnya tidak boleh terlihat oleh pengguna berikutnya.
     client.removeQueries({ queryKey: ['admin'] });
     client.setQueryData(KEY, user);
+    // Akses saat mode perbaikan bergantung pada status login.
+    void client.invalidateQueries({ queryKey: CONFIG_KEY });
   };
 }
 

@@ -70,7 +70,7 @@ test('notifikasi bisa diaktifkan, diterima, dan dimatikan', async ({ page, conte
     cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => registrations[0] && resolve(registrations[0].registrationId)),
   );
   await cdp.send('ServiceWorker.enable');
-  const data = JSON.stringify({ title: 'Katalog diperbarui', body: 'Contoh Uji', url: '/harga' });
+  const data = JSON.stringify({ title: 'Katalog diperbarui', body: 'Contoh Uji', url: '/harga', icon: '/icon-192.png' });
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: baseURL!, registrationId: await registration, data });
   await expect
     .poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body, n.data.url])))

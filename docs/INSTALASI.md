@@ -31,7 +31,7 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 | `APP_ORIGIN` | Alamat situs yang dibuka pengguna. Permintaan dari alamat lain ditolak. Wajib `https://` di production |
 | `TRUST_PROXY` | Jumlah reverse proxy di depan aplikasi. Isi `1` bila memakai Nginx; bila salah, pembatasan percobaan login tidak akurat |
 | `STORAGE_DIR` | Tempat foto dan PDF, default `storage` di folder proyek. Wajib ikut di-backup bersama database |
-| `UPLOAD_MAX_MB` | Batas ukuran PDF katalog, default 200 |
+| `UPLOAD_MAX_MB` | Batas tertinggi ukuran PDF katalog, default 200. Admin bisa menurunkannya di menu Pengaturan, tetapi tidak menaikkannya |
 | `API_RATE_LIMIT` | Permintaan API per menit per alamat IP, default 600 |
 | `X_ACCEL` | `true` agar Nginx yang mengirim file PDF. Aktifkan hanya bila lokasi internal `/_storage/` sudah dibuat |
 | `VAPID_*` | Sepasang kunci untuk notifikasi, dibuat sekali dengan `npm run vapid`. Kosong berarti tombol notifikasi tidak muncul. Bila kuncinya diganti, langganan lama tidak bisa menerima lagi sampai aplikasinya dibuka ulang di perangkat itu |
@@ -45,10 +45,26 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 | `npm run build`, `npm start` | Build dan jalankan versi production; API juga menyajikan web |
 | `npm run start:worker` | Worker production yang memproses PDF. Jalankan tepat satu, di samping `npm start` |
 | `npm run db:migrate` | Terapkan migrasi baru dan samakan role. Aman diulang |
+| `npm run backup:restore -- FILE --ya` | Mengganti seluruh isi database dengan isi backup. Lihat bagian Backup |
 | `npm run vapid` | Membuat kunci notifikasi untuk `.env` |
 | `npm run lint`, `npm run typecheck` | Pemeriksaan kode |
 | `npm test` | Tes API. Membuat ulang database `part_katalog_test` |
 | `npm run test:e2e` | Tes browser terhadap hasil build. Jalankan `npm run build` dahulu |
+
+## Backup
+
+Worker membuat backup database setiap hari pukul 02.00 WIB (hanya dengan `NODE_ENV=production`) ke `storage/backups/`, atau kapan saja lewat menu Pengaturan. Yang disimpan: 7 harian, 4 mingguan, dan 5 backup manual terakhir. Server memerlukan program `mysqldump` dan `mysql` 8 (Ubuntu: `apt install mysql-client`).
+
+- Backup berisi data akun dan hash kata sandi. Simpan salinannya di tempat yang aman, dan **di luar server ini**.
+- PDF dan foto tidak ikut. Salin juga folder `storage/`.
+
+Memulihkan:
+
+1. Matikan API dan worker.
+2. Jalankan `npm run backup:restore -- storage/backups/NAMA-FILE.sql.gz --ya`. Isi database saat itu disimpan dulu sebagai `pra-pulih-*.sql.gz`, lalu diganti dan disesuaikan dengan versi aplikasi.
+3. Nyalakan kembali. Semua pengguna perlu masuk ulang.
+
+PDF atau foto yang diunggah setelah backup dibuat tidak akan dikenali, dan yang sudah dihapus sejak itu perlu disalin kembali dari backup folder `storage/`.
 
 ## Aturan pengembangan
 

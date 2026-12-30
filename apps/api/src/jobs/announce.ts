@@ -4,7 +4,9 @@ import { WebPushError, sendNotification } from 'web-push';
 import { env, isHttps } from '../config/env.ts';
 import { logger } from '../config/logger.ts';
 import { pushConfigured } from '../modules/push/config.ts';
+import { iconUrl } from '../services/branding.ts';
 import { execute, select } from '../services/db.ts';
+import { loadSettings } from '../services/settings.ts';
 import { todayWib } from '../services/wib.ts';
 
 /** Jeda agar beberapa publikasi menjadi satu notifikasi, dan publikasi yang keliru sempat dibatalkan. */
@@ -26,15 +28,16 @@ export async function announce(publishedAt: Date, transaction: Transaction) {
 const longDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'UTC' });
 
 /** Harga sengaja tidak disebut: notifikasi bisa dibaca lama setelah harganya berubah. */
-export async function composeMessage(since: Date): Promise<PushMessage | null> {
-  const catalogs = await select<{ title: string; slug: string; modelName: string }>(
+export async function composeMessage(since: Date): Promise<Omit<PushMessage, 'icon'> | null> {
+  const { notifyCatalogs, notifyPrices } = await loadSettings();
+  const catalogs = !notifyCatalogs ? [] : await select<{ title: string; slug: string; modelName: string }>(
     `SELECT k.title, k.slug, m.name AS modelName FROM catalogs k
      JOIN motorcycle_models m ON m.id = k.model_id AND m.is_active
      JOIN motorcycle_categories c ON c.id = m.category_id AND c.is_active
      WHERE k.status = 'published' AND k.published_at >= :since ORDER BY k.published_at DESC, k.id DESC`,
     { since },
   );
-  const [list] = await select<{ name: string; from: string }>(
+  const [list] = !notifyPrices ? [] : await select<{ name: string; from: string }>(
     `SELECT name, DATE_FORMAT(effective_from, '%Y-%m-%d') AS \`from\` FROM price_lists
      WHERE status = 'published' AND published_at >= :since ORDER BY effective_from DESC, id DESC LIMIT 1`,
     { since },
@@ -83,7 +86,8 @@ async function send(s: Subscription, payload: string) {
 export async function sendAnnouncement({ since }: { since: string }) {
   const message = pushConfigured() && (await composeMessage(new Date(since)));
   if (!message) return;
-  const payload = JSON.stringify(message);
+  const { images } = await loadSettings();
+  const payload = JSON.stringify({ ...message, icon: iconUrl(images.icon, 192) } satisfies PushMessage);
   let sent = 0;
   for (let last = 0; ; ) {
     const batch = await select<Subscription>(

@@ -1,9 +1,9 @@
 import { type Analytics, type UsageDay, analyticsQuerySchema, usageEventSchema } from '@pkh/shared';
 import { type RequestHandler, Router } from 'express';
 import { requirePermission } from '../../middleware/auth.ts';
+import { isStaff } from '../../middleware/maintenance.ts';
 import { execute, select } from '../../services/db.ts';
 import { todayWib } from '../../services/wib.ts';
-import { findSession, readSessionToken } from '../auth/sessions.ts';
 import { pushConfigured } from '../push/config.ts';
 import { getPublicCatalog } from '../catalogs/queries.ts';
 
@@ -19,8 +19,7 @@ const count = (metric: string, catalogId: number | null = null) =>
 
 /** Robot dan pengelola yang sedang login tidak dihitung supaya angkanya mencerminkan pengunjung. */
 const isVisitor: RequestHandler = async (req, res, next) => {
-  const token = readSessionToken(req);
-  if (BOT.test(req.get('User-Agent') ?? '') || (token && (await findSession(token)))) return void res.status(204).end();
+  if (BOT.test(req.get('User-Agent') ?? '') || (await isStaff(req))) return void res.status(204).end();
   next();
 };
 

@@ -7,6 +7,9 @@ import { env } from '../../config/env.ts';
 import { logger } from '../../config/logger.ts';
 import { notFound } from '../../middleware/errors.ts';
 import { select } from '../../services/db.ts';
+import { iconUrl } from '../../services/branding.ts';
+import { loadSettings } from '../../services/settings.ts';
+import { settingsSchema } from '@pkh/shared';
 import { findPublicFile } from '../catalogs/queries.ts';
 import { escapeHtml, renderPage } from './html.ts';
 import { describePage, plainPage } from './pages.ts';
@@ -33,8 +36,34 @@ const ACTIVE_MODELS = 'FROM motorcycle_models m JOIN motorcycle_categories c ON 
 
 export const seoRoutes = (limit: RequestHandler) =>
   Router()
-    .get('/robots.txt', (_req, res) => {
-      res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /api/v1/admin\nDisallow: /api/v1/auth\n\nSitemap: ${env.APP_ORIGIN}/sitemap.xml\n`);
+    // Bila pengindeksan dimatikan, robot tetap boleh membaca halaman supaya menemukan tanda noindex-nya.
+    .get('/robots.txt', limit, async (_req, res) => {
+      const { searchIndexing } = await loadSettings();
+      const rules = 'User-agent: *\nDisallow: /admin\nDisallow: /api/v1/admin\nDisallow: /api/v1/auth\n';
+      res.type('text/plain').send(searchIndexing ? `${rules}\nSitemap: ${env.APP_ORIGIN}/sitemap.xml\n` : rules);
+    })
+    .get('/manifest.webmanifest', async (_req, res) => {
+      const { appName, shortName, description, images } = await loadSettings();
+      const icon = (size: 192 | 512) => ({ src: iconUrl(images.icon, size), sizes: `${size}x${size}`, type: 'image/png' });
+      const manifest = {
+        id: '/',
+        name: appName,
+        short_name: shortName,
+        description,
+        lang: 'id',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#ffffff',
+        theme_color: '#ffffff',
+        categories: ['utilities', 'shopping'],
+        icons: [icon(192), icon(512), { ...icon(512), src: iconUrl(images.icon, 'maskable'), purpose: 'maskable' }],
+        shortcuts: [
+          { name: 'Cari part', url: '/cari' },
+          { name: 'Daftar harga', url: '/harga' },
+        ],
+      };
+      res.set('Cache-Control', 'no-cache').type('application/manifest+json').send(JSON.stringify(manifest));
     })
     .get('/sitemap.xml', limit, async (_req, res) => {
       const [row] = await select<{ total: number }>('SELECT COUNT(*) AS total FROM spare_parts WHERE is_active');
@@ -64,17 +93,27 @@ export const seoRoutes = (limit: RequestHandler) =>
       const file = await findPublicFile(publicId);
       res.set('Cache-Control', IMMUTABLE).type('image/jpeg').send(await previewImage(join(env.STORAGE_DIR, file.filePath, 'thumbs', `${page}.webp`)));
     })
+    .get('/og/ikon/:id.jpg', limit, async (req, res) => {
+      const { id } = z.object({ id: z.uuid() }).parse(req.params);
+      res.set('Cache-Control', IMMUTABLE).type('image/jpeg').send(await previewImage(join(env.STORAGE_DIR, 'images', 'branding', `${id}-512.png`)));
+    })
     .get('/og/foto/:folder/:id.jpg', limit, async (req, res) => {
       const { folder, id } = z.object({ folder: z.enum(['models', 'parts']), id: z.uuid() }).parse(req.params);
       res.set('Cache-Control', IMMUTABLE).type('image/jpeg').send(await previewImage(join(env.STORAGE_DIR, 'images', folder, `${id}-1200.webp`)));
     });
 
+const FALLBACK = { ...settingsSchema.parse({}), images: { logo: null, icon: null } };
+
 /** Halaman aplikasi. Bila database terganggu, aplikasi tetap terbuka dan menampilkan pesannya sendiri. */
 export const pageRoute = (template: string): RequestHandler => async (req, res) => {
   const { pathname, searchParams } = new URL(req.originalUrl.replace(/^\/+/, '/'), env.APP_ORIGIN);
-  const page = res.locals.limited ? plainPage(429) : await describePage(decodeURIComponent(pathname), searchParams).catch((err: unknown) => {
+  let page = res.locals.limited ? plainPage(429) : await describePage(decodeURIComponent(pathname), searchParams).catch((err: unknown) => {
     logger.error({ err, path: pathname }, 'Keterangan halaman gagal disiapkan');
     return plainPage(503);
   });
-  res.status(page.status).set('Cache-Control', 'no-cache').type('html').send(renderPage(template, page));
+  const settings = await loadSettings().catch(() => FALLBACK);
+  // 503 memberi tahu mesin pencari bahwa ini sementara, sehingga halaman tidak dihapus dari hasil pencarian.
+  if (settings.maintenance && !pathname.startsWith('/admin')) page = plainPage(503);
+  if (page.status === 503) res.set('Retry-After', '600');
+  res.status(page.status).set('Cache-Control', 'no-cache').type('html').send(renderPage(template, page, settings));
 };

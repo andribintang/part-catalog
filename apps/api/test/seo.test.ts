@@ -7,6 +7,7 @@ import { sequelize } from '../src/database/connection.ts';
 import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, SparePart } from '../src/database/models.ts';
 import { renderPage } from '../src/modules/seo/html.ts';
 import { describePage } from '../src/modules/seo/pages.ts';
+import { loadSettings } from '../src/services/settings.ts';
 import { client } from './helpers.ts';
 
 // Nama dan nomor di sini rekaan khusus tes; nama part sengaja berisi upaya XSS.
@@ -23,7 +24,7 @@ async function reset() {
 const render = async (url: string) => {
   const { pathname, searchParams } = new URL(url, env.APP_ORIGIN);
   const page = await describePage(decodeURIComponent(pathname), searchParams);
-  return { status: page.status, html: renderPage(TEMPLATE, page) };
+  return { status: page.status, html: renderPage(TEMPLATE, page, await loadSettings()) };
 };
 
 beforeAll(async () => {

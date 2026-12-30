@@ -7,6 +7,7 @@ import { useTitle } from '../../lib/use-title.ts';
 import { VisitsSummary } from './analytics.tsx';
 import { ActivityList } from './activity.tsx';
 import { useCurrentUser } from './layout.tsx';
+import { BackupAlert } from './settings/backups.tsx';
 import { can } from './session.ts';
 
 const STATS: [keyof Overview, string][] = [
@@ -28,6 +29,7 @@ export function OverviewPage() {
   return (
     <>
       <PageHeader title="Ringkasan" />
+      <BackupAlert />
       {error && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (

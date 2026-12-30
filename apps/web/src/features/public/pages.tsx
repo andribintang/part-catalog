@@ -6,6 +6,7 @@ import { SearchForm } from '../../components/search-form.tsx';
 import { Button, buttonClass } from '../../components/ui/button.tsx';
 import { Pagination } from '../../components/ui/pagination.tsx';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
+import { useBrand, useConfig } from '../../lib/config.ts';
 import { formatDate, formatNumber } from '../../lib/format.ts';
 import { searches } from '../../lib/library.ts';
 import { countUsage } from '../../lib/usage.ts';
@@ -16,7 +17,7 @@ import { InstallCard } from './install-card.tsx';
 import { ModelBrowser, ModelGrid } from './models.tsx';
 import { NotificationCard } from './notification-card.tsx';
 import { PartRow } from './parts.tsx';
-import { useCategories, useConfig, useLatestCatalogs, useModels, useSearch } from './queries.ts';
+import { useCategories, useLatestCatalogs, useModels, useSearch } from './queries.ts';
 
 const BrowseLink = () => (
   <Link to="/katalog" className={buttonClass('secondary')}>
@@ -209,12 +210,14 @@ export function SearchPage() {
 
 export function AboutPage() {
   useTitle('Tentang');
+  const { appName } = useBrand();
+  const company = useConfig().data?.company;
   return (
     <div className="max-w-2xl space-y-4">
       <PageHeader title="Tentang aplikasi" />
       <Card className="space-y-4 p-6 leading-relaxed">
         <p>
-          PART KATALOG HONDA membantu mekanik, bengkel, toko, dan pemilik motor menemukan Part Number, katalog, dan Harga
+          {appName} membantu mekanik, bengkel, toko, dan pemilik motor menemukan Part Number, katalog, dan Harga
           Eceran Tertinggi spare part sepeda motor Honda.
         </p>
         <p className="text-muted">
@@ -223,6 +226,16 @@ export function AboutPage() {
         </p>
         <p className="text-sm text-muted">Versi {__APP_VERSION__}</p>
       </Card>
+      {company && Object.values(company).some(Boolean) && (
+        <Card className="p-6">
+          <h2 className="font-semibold">{company.name || 'Hubungi kami'}</h2>
+          {company.address && <p className="mt-1 text-muted">{company.address}</p>}
+          <div className="mt-1 flex flex-wrap gap-x-6">
+            {company.phone && <a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`} className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline">{company.phone}</a>}
+            {company.email && <a href={`mailto:${company.email}`} className="inline-flex min-h-11 min-w-0 items-center font-medium break-all underline-offset-4 hover:underline">{company.email}</a>}
+          </div>
+        </Card>
+      )}
       <InstallCard />
       <NotificationCard />
     </div>

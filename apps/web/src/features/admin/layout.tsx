@@ -10,13 +10,12 @@ import { ForcedPasswordPage } from './auth-pages.tsx';
 import { can, useSession, useSetSession } from './session.ts';
 
 interface Item {
-  to?: string;
+  to: string;
   label: string;
   icon: LucideIcon;
   permission: Permission;
 }
 
-// Item tanpa `to` belum dibangun: ditampilkan sebagai "Segera", bukan tautan kosong.
 const NAV: Item[] = [
   { to: '/admin', label: 'Ringkasan', icon: LayoutDashboard, permission: 'dashboard.view' },
   { to: '/admin/motor', label: 'Model motor', icon: Bike, permission: 'models.view' },
@@ -26,7 +25,7 @@ const NAV: Item[] = [
   { to: '/admin/statistik', label: 'Statistik', icon: BarChart3, permission: 'analytics.view' },
   { to: '/admin/pengguna', label: 'Pengguna', icon: Users, permission: 'users.manage' },
   { to: '/admin/aktivitas', label: 'Log aktivitas', icon: History, permission: 'logs.view' },
-  { label: 'Pengaturan', icon: Settings, permission: 'settings.manage' },
+  { to: '/admin/pengaturan', label: 'Pengaturan', icon: Settings, permission: 'settings.manage' },
 ];
 
 const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium';
@@ -40,23 +39,16 @@ function Sidebar({ user }: { user: CurrentUser }) {
         <Logo />
       </Link>
       <nav aria-label="Menu admin" className="flex-1 space-y-1">
-        {NAV.filter((i) => can(user, i.permission)).map(({ to, label, icon: Icon }) =>
-          to ? (
-            <NavLink
-              key={label}
-              to={to}
-              end={to === '/admin'}
-              className={({ isActive }) => `${ROW} ${isActive ? 'bg-brand-50 text-brand-700' : 'text-zinc-700 hover:bg-canvas'}`}
-            >
-              <Icon className="size-5" aria-hidden /> {label}
-            </NavLink>
-          ) : (
-            <span key={label} className={`${ROW} text-zinc-500`}>
-              <Icon className="size-5" aria-hidden /> {label}
-              <span className="ml-auto text-xs">Segera</span>
-            </span>
-          ),
-        )}
+        {NAV.filter((i) => can(user, i.permission)).map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={label}
+            to={to}
+            end={to === '/admin'}
+            className={({ isActive }) => `${ROW} ${isActive ? 'bg-brand-50 text-brand-700' : 'text-zinc-700 hover:bg-canvas'}`}
+          >
+            <Icon className="size-5" aria-hidden /> {label}
+          </NavLink>
+        ))}
       </nav>
       <div className="space-y-1 border-t border-line pt-4">
         <NavLink to="/admin/akun" className={({ isActive }) => `${ROW} ${isActive ? 'bg-brand-50 text-brand-700' : 'text-zinc-700 hover:bg-canvas'}`}>

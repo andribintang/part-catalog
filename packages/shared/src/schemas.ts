@@ -231,3 +231,30 @@ export const pushEndpointSchema = z.object({
 export const pushSubscriptionSchema = pushEndpointSchema.extend({
   keys: z.object({ p256dh: z.base64url().length(87), auth: z.base64url().length(22) }),
 });
+
+const line = (max: number, label: string) => z.string().trim().max(max, `${label} maksimal ${max} karakter`);
+export const DEFAULT_APP_NAME = 'PART KATALOG HONDA';
+/** Semua pengaturan yang bisa diubah dari dashboard. Nilai bawaan dipakai sampai admin mengubahnya. */
+export const settingsSchema = z.object({
+  appName: line(60, 'Nama').min(3, 'Nama minimal 3 karakter').default(DEFAULT_APP_NAME),
+  /** Teks di bawah ikon pada layar utama HP. */
+  shortName: line(15, 'Nama pendek').min(2, 'Nama pendek minimal 2 karakter').default('Part Katalog'),
+  description: line(200, 'Deskripsi').min(10, 'Deskripsi minimal 10 karakter').default('Katalog spare part dan Harga Eceran Tertinggi (HET) sepeda motor Honda di Indonesia.'),
+  companyName: line(100, 'Nama').default(''),
+  companyAddress: line(300, 'Alamat').default(''),
+  companyPhone: line(30, 'Nomor telepon').regex(/^[+\d\s()-]*$/, 'Nomor telepon hanya boleh berisi angka').default(''),
+  companyEmail: z.union([z.literal(''), z.string().trim().pipe(z.email('Email tidak valid').max(190))]).default(''),
+  searchIndexing: z.boolean().default(true),
+  /** Null berarti mengikuti batas server. */
+  uploadMaxMb: z.int('Isi dengan angka bulat').min(1, 'Minimal 1 MB').nullable().default(null),
+  notifyCatalogs: z.boolean().default(true),
+  notifyPrices: z.boolean().default(true),
+  backupDaily: z.boolean().default(true),
+  maintenance: z.boolean().default(false),
+  maintenanceMessage: line(300, 'Pesan').default(''),
+});
+export type Settings = z.output<typeof settingsSchema>;
+/** Tanpa nilai bawaan, supaya isian yang tidak dikirim tidak ikut berubah. */
+export const settingsPatchSchema = z
+  .strictObject(Object.fromEntries(Object.entries(settingsSchema.shape).map(([key, field]) => [key, field.unwrap().optional()])))
+  .transform((v) => v as Partial<Settings>);

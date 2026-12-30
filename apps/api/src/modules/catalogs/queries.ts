@@ -10,9 +10,9 @@ import type {
   adminCatalogQuerySchema,
 } from '@pkh/shared';
 import type { z } from 'zod';
-import { env } from '../../config/env.ts';
 import { CatalogVersion } from '../../database/models.ts';
 import { notFound } from '../../middleware/errors.ts';
+import { uploadMaxMb } from '../../services/settings.ts';
 import { select } from '../../services/db.ts';
 import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
 import { isOcrAvailable } from '../../services/run-tool.ts';
@@ -200,7 +200,7 @@ export async function getAdminCatalog(id: number): Promise<AdminCatalogDetail> {
     ...adminSummary(row),
     allowDownload: !!row.allowDownload,
     ocrAvailable: await isOcrAvailable(),
-    uploadMaxMb: env.UPLOAD_MAX_MB,
+    uploadMaxMb: await uploadMaxMb(),
     versions: versions.map((v) => ({
       id: v.id,
       versionLabel: v.versionLabel,

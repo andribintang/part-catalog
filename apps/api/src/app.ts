@@ -11,6 +11,7 @@ import { logger } from './config/logger.ts';
 import { sequelize } from './database/connection.ts';
 import { requireLogin } from './middleware/auth.ts';
 import { apiNotFound, errorHandler } from './middleware/errors.ts';
+import { maintenanceGate } from './middleware/maintenance.ts';
 import { requireSameOrigin } from './middleware/origin.ts';
 import { createLimiters } from './middleware/rate-limits.ts';
 import { activityRoutes } from './modules/activity/routes.ts';
@@ -25,6 +26,7 @@ import { publicRoutes } from './modules/public/routes.ts';
 import { pushRoutes } from './modules/push/routes.ts';
 import { searchRoutes } from './modules/search/routes.ts';
 import { pageRoute, seoRoutes } from './modules/seo/routes.ts';
+import { settingsRoutes } from './modules/settings/routes.ts';
 import { userRoutes } from './modules/users/routes.ts';
 
 const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -75,7 +77,8 @@ export function createApp() {
     .use('/catalogs', catalogAdminRoutes)
     .use(partAdminRoutes)
     .use(priceAdminRoutes)
-    .use(motorcycleAdminRoutes);
+    .use(motorcycleAdminRoutes)
+    .use(settingsRoutes);
 
   const api = Router()
     .use(pinoHttp({ logger }))
@@ -88,6 +91,7 @@ export function createApp() {
       res.set('Cache-Control', 'no-cache');
       next();
     })
+    .use(maintenanceGate)
     .use(publicRoutes)
     .use(motorcyclePublicRoutes)
     .use(catalogPublicRoutes)

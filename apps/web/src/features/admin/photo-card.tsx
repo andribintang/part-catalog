@@ -8,11 +8,11 @@ import { Card, FormError } from '../../components/ui/surface.tsx';
 import { api } from '../../lib/api.ts';
 
 /** `path` adalah endpoint yang menerima POST (ganti) dan DELETE (hapus). */
-export function PhotoCard({ title, photo, path, canEdit, onChanged, children }: { title: string; photo: Photo; path: string; canEdit: boolean; onChanged: () => unknown; children: ReactNode }) {
+export function PhotoCard({ title, photo, noun = 'foto', path, canEdit, onChanged, children }: { title: string; photo: Photo | string; noun?: string; path: string; canEdit: boolean; onChanged: () => unknown; children: ReactNode }) {
   const input = useRef<HTMLInputElement>(null);
   const upload = useMutation({
     mutationFn: (file: File) => {
-      if (file.size > PHOTO_MAX_MB * 1024 * 1024) throw new Error(`Ukuran foto maksimal ${PHOTO_MAX_MB} MB`);
+      if (file.size > PHOTO_MAX_MB * 1024 * 1024) throw new Error(`Ukuran gambar maksimal ${PHOTO_MAX_MB} MB`);
       const body = new FormData();
       body.set('photo', file);
       return api.post(path, body);
@@ -31,7 +31,7 @@ export function PhotoCard({ title, photo, path, canEdit, onChanged, children }: 
             ref={input}
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            aria-label="Pilih foto"
+            aria-label={`Pilih ${noun}`}
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => {
@@ -41,9 +41,9 @@ export function PhotoCard({ title, photo, path, canEdit, onChanged, children }: 
             }}
           />
           <Button variant="secondary" loading={upload.isPending} className="w-full" onClick={() => input.current?.click()}>
-            <ImageUp className="size-4" aria-hidden /> {photo ? 'Ganti foto' : 'Unggah foto'}
+            <ImageUp className="size-4" aria-hidden /> {photo ? `Ganti ${noun}` : `Unggah ${noun}`}
           </Button>
-          {photo && <ConfirmButton label="Hapus foto" confirmLabel="Ya, hapus foto" loading={remove.isPending} onConfirm={() => remove.mutate()} className="w-full" />}
+          {photo && <ConfirmButton label={`Hapus ${noun}`} confirmLabel={`Ya, hapus ${noun}`} loading={remove.isPending} onConfirm={() => remove.mutate()} className="w-full" />}
           <p className="text-sm text-muted">JPG, PNG, atau WebP. Maksimal {PHOTO_MAX_MB} MB.</p>
         </div>
       )}

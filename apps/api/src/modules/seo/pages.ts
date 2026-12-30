@@ -12,7 +12,8 @@ export interface PageInfo {
   status: number;
   /** Sama dengan judul yang dipasang aplikasi lewat useTitle. */
   title: string | null;
-  description: string;
+  /** Null berarti deskripsi aplikasi dari pengaturan. */
+  description: string | null;
   /** Alamat utama halaman ini. Null berarti tidak untuk mesin pencari. */
   canonical: string | null;
   image?: string | null;
@@ -21,8 +22,7 @@ export interface PageInfo {
   links?: Link[];
 }
 
-const APP = 'Katalog spare part dan Harga Eceran Tertinggi (HET) sepeda motor Honda di Indonesia.';
-const hidden = (title: string | null, status = 200): PageInfo => ({ status, title, description: APP, canonical: null });
+const hidden = (title: string | null, status = 200): PageInfo => ({ status, title, description: null, canonical: null });
 export const plainPage = (status: number) => hidden(null, status);
 
 const catalogLink = (c: CatalogSummary): Link => ({ name: c.title, path: `/baca/${c.slug}` });
@@ -38,7 +38,7 @@ const PAGES: Record<string, Resolver> = {
     return {
       status: 200,
       title: null,
-      description: APP,
+      description: null,
       canonical: '/',
       links: [CATALOGS, { name: 'Daftar harga', path: '/harga' }, ...categories.map((c) => ({ name: c.name, path: `/katalog/${c.slug}` })), ...catalogs.data.map(catalogLink)],
     };
@@ -115,7 +115,7 @@ const PAGES: Record<string, Resolver> = {
     canonical: '/harga',
     breadcrumbs: [HOME, { name: 'Daftar harga', path: '/harga' }],
   }),
-  tentang: () => ({ status: 200, title: 'Tentang', description: APP, canonical: '/tentang' }),
+  tentang: () => ({ status: 200, title: 'Tentang', description: null, canonical: '/tentang' }),
   cari: () => hidden('Cari'),
   tersimpan: () => hidden('Tersimpan'),
 };

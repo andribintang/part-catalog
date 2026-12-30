@@ -3,11 +3,11 @@ import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Logo } from '../../components/logo.tsx';
 import { SearchForm } from '../../components/search-form.tsx';
+import { useBrand, useConfig } from '../../lib/config.ts';
 import { useConnectivity } from '../../lib/connectivity.ts';
 import { formatDateTime } from '../../lib/format.ts';
 import { syncOffline } from '../../lib/offline.ts';
 import { syncPush } from '../../lib/push.ts';
-import { useConfig } from './queries.ts';
 
 const NAV = [
   { to: '/', label: 'Beranda', icon: House },
@@ -31,6 +31,7 @@ function OfflineBanner() {
 export function PublicLayout() {
   const { pathname } = useLocation();
   useEffect(() => void syncOffline(), []);
+  const { appName } = useBrand();
   const pushKey = useConfig().data?.pushKey;
   useEffect(() => {
     if (pushKey) void syncPush(pushKey).catch(() => {});
@@ -44,7 +45,7 @@ export function PublicLayout() {
       <OfflineBanner />
       <header className="sticky top-0 z-20 border-b border-line bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
-          <Link to="/" aria-label="PART KATALOG HONDA, beranda" className="rounded-lg">
+          <Link to="/" aria-label={`${appName}, beranda`} className="rounded-lg">
             <Logo />
           </Link>
           <nav aria-label="Menu utama" className="hidden gap-1 md:flex">

@@ -1,12 +1,12 @@
 import { mkdirSync } from 'node:fs';
 import { adminCatalogQuerySchema, idParamSchema, pageSearchSchema, publicCatalogQuerySchema, slugParamSchema } from '@pkh/shared';
-import { type Request, Router } from 'express';
+import { type Request, type RequestHandler, Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import { env } from '../../config/env.ts';
 import { requirePermission } from '../../middleware/auth.ts';
 import { AppError } from '../../middleware/errors.ts';
 import { UPLOAD_TMP, sendStored } from '../../services/catalog-files.ts';
+import { uploadMaxMb } from '../../services/settings.ts';
 import * as queries from './queries.ts';
 import * as service from './service.ts';
 
@@ -15,10 +15,10 @@ const versionParams = z.object({ id: z.coerce.number().int().positive(), version
 const pageParam = z.coerce.number().int().positive();
 
 mkdirSync(UPLOAD_TMP, { recursive: true });
-const pdfUpload = multer({
-  dest: UPLOAD_TMP,
-  limits: { fileSize: env.UPLOAD_MAX_MB * 1024 * 1024, files: 1, fields: 1, fieldSize: 1000 },
-}).single('file');
+const pdfUpload: RequestHandler = async (req, res, next) => {
+  const fileSize = (await uploadMaxMb()) * 1024 * 1024;
+  multer({ dest: UPLOAD_TMP, limits: { fileSize, files: 1, fields: 1, fieldSize: 1000 } }).single('file')(req, res, next);
+};
 
 // Yang diindeks mesin pencari adalah halaman bacanya; alamat file berganti setiap versi baru.
 const PDF = { 'Content-Type': 'application/pdf', 'X-Robots-Tag': 'noindex' };

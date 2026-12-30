@@ -17,6 +17,7 @@ import { PartsPage } from './parts/parts.tsx';
 import { ImportPage } from './prices/import-page.tsx';
 import { PriceListPage } from './prices/price-list-detail.tsx';
 import { NewPriceListPage, PriceListsPage } from './prices/price-lists.tsx';
+import { SettingsPage } from './settings/settings.tsx';
 import { UsersPage } from './users.tsx';
 
 // Nama berkas ini menentukan nama chunk "admin-*", yang dikecualikan dari precache PWA.
@@ -27,6 +28,7 @@ export const adminRoutes: RouteObject[] = [
     children: [
       { element: <RequirePermission permission="dashboard.view" />, children: [{ index: true, element: <OverviewPage /> }] },
       { element: <RequirePermission permission="analytics.view" />, children: [{ path: 'statistik', element: <AnalyticsPage /> }] },
+      { element: <RequirePermission permission="settings.manage" />, children: [{ path: 'pengaturan', element: <SettingsPage /> }] },
       { element: <RequirePermission permission="users.manage" />, children: [{ path: 'pengguna', element: <UsersPage /> }] },
       { element: <RequirePermission permission="logs.view" />, children: [{ path: 'aktivitas', element: <ActivityPage /> }] },
       {

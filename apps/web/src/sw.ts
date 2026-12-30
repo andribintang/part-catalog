@@ -83,8 +83,8 @@ registerRoute(
 
 // Pembaruan yang lebih baru menggantikan notifikasi lama yang belum dibuka.
 self.addEventListener('push', (event) => {
-  const { title, body, url } = event.data?.json() as PushMessage;
-  event.waitUntil(self.registration.showNotification(title, { body, tag: 'pembaruan', icon: '/icon-192.png', data: { url }, lang: 'id' }));
+  const { title, body, url, icon } = event.data?.json() as PushMessage;
+  event.waitUntil(self.registration.showNotification(title, { body, tag: 'pembaruan', icon, data: { url }, lang: 'id' }));
 });
 
 self.addEventListener('notificationclick', (event) => {

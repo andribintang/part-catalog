@@ -3,8 +3,8 @@ import { Bell, BellOff } from 'lucide-react';
 import { Button } from '../../components/ui/button.tsx';
 import { Card, FormError } from '../../components/ui/surface.tsx';
 import { ApiError } from '../../lib/api.ts';
+import { useConfig } from '../../lib/config.ts';
 import { isSubscribed, pushSupported, subscribe, unsubscribe } from '../../lib/push.ts';
-import { useConfig } from './queries.ts';
 
 /** Di beranda hanya ajakan; tombol mematikan ada di halaman Tentang. */
 export function NotificationCard({ invite = false }: { invite?: boolean }) {

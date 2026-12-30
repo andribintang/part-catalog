@@ -1,3 +1,4 @@
+import type { Settings } from './schemas.ts';
 import type { Permission, RoleCode } from './permissions.ts';
 
 export interface PageMeta {
@@ -51,6 +52,12 @@ export interface Overview {
 
 export interface PublicConfig {
   appName: string;
+  /** Null berarti memakai logo bawaan. */
+  logo: string | null;
+  description: string;
+  company: { name: string; address: string; phone: string; email: string };
+  /** Null bila aplikasi berjalan normal. Pengelola yang sedang masuk tetap bisa membukanya. */
+  maintenance: { message: string; bypass: boolean } | null;
   /** Kunci publik notifikasi, atau null bila belum dikonfigurasi. */
   pushKey: string | null;
   version: string;
@@ -322,4 +329,27 @@ export interface PushMessage {
   title: string;
   body: string;
   url: string;
+  icon: string;
+}
+
+export interface AdminSettings extends Settings {
+  logo: string | null;
+  icon: string | null;
+  /** Batas dari konfigurasi server; pengaturan tidak bisa melebihinya. */
+  serverUploadMaxMb: number;
+  pushConfigured: boolean;
+}
+
+export interface BackupFile {
+  name: string;
+  size: number;
+  createdAt: string;
+}
+export interface BackupStatus {
+  files: BackupFile[];
+  running: boolean;
+  /** Kegagalan terakhir yang belum disusul backup berhasil. */
+  error: string | null;
+  /** Backup harian aktif tetapi sudah lebih dari dua hari tidak ada yang baru. */
+  overdue: boolean;
 }

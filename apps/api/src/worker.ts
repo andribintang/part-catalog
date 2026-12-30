@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { logger } from './config/logger.ts';
 import { sequelize } from './database/connection.ts';
+import { backupDate, scheduleBackup } from './jobs/backup.ts';
 import { handlers } from './jobs/handlers.ts';
 import { processNextJob, requeueInterrupted } from './jobs/queue.ts';
 import { pruneSearchLogs } from './modules/analytics/routes.ts';
@@ -15,6 +16,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => 
 await requeueInterrupted();
 logger.info('Worker siap');
 let pricesDate = '';
+let lastBackupDate = '';
 while (running) {
   try {
     // Harga terjadwal mulai berlaku saat tanggal WIB berganti, atau saat worker baru menyala.
@@ -23,6 +25,10 @@ while (running) {
       await refreshPrices();
       await pruneSearchLogs();
       pricesDate = today;
+    }
+    if (lastBackupDate !== backupDate()) {
+      await scheduleBackup();
+      lastBackupDate = backupDate();
     }
     if (!(await processNextJob(handlers))) await sleep(IDLE_MS);
   } catch (error) {

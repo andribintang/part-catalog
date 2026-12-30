@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 
 await build({
-  entryPoints: { server: 'src/server.ts', worker: 'src/worker.ts', migrate: 'src/cli/migrate.ts', 'create-admin': 'src/cli/create-admin.ts' },
+  entryPoints: { server: 'src/server.ts', worker: 'src/worker.ts', migrate: 'src/cli/migrate.ts', 'create-admin': 'src/cli/create-admin.ts', 'restore-backup': 'src/cli/restore-backup.ts' },
   outdir: 'dist',
   bundle: true,
   platform: 'node',

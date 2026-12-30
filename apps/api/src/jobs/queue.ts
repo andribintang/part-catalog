@@ -1,5 +1,6 @@
 import { QueryTypes, type Transaction } from 'sequelize';
 import { logger } from '../config/logger.ts';
+import type { BackupKind } from '../services/backups.ts';
 import { sequelize } from '../database/connection.ts';
 
 export interface JobPayloads {
@@ -7,6 +8,7 @@ export interface JobPayloads {
   'catalog.ocr': { versionId: number };
   'catalog.match': { versionId: number | null };
   'push.announce': { since: string };
+  'backup.run': { kind: BackupKind };
   'import.validate': { batchId: number };
   'import.commit': { batchId: number; replace: boolean };
 }

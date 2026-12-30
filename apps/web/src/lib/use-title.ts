@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-
-const APP = 'PART KATALOG HONDA';
+import { useBrand } from './config.ts';
 
 export function useTitle(title?: string) {
+  const { appName } = useBrand();
   useEffect(() => {
-    document.title = title ? `${title} | ${APP}` : APP;
-  }, [title]);
+    document.title = title ? `${title} | ${appName}` : appName;
+  }, [title, appName]);
 }

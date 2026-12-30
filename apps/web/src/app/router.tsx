@@ -3,6 +3,7 @@ import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'rea
 import { ErrorState } from '../components/ui/surface.tsx';
 import { PublicLayout } from '../features/public/layout.tsx';
 import { AboutPage, CatalogPage, CategoryPage, HomePage, NotFoundPage, SearchPage } from '../features/public/pages.tsx';
+import { MaintenanceGate } from '../features/public/maintenance.tsx';
 import { SavedPage } from '../features/public/saved.tsx';
 import { PartPage, PricesPage } from '../features/public/parts.tsx';
 import { ModelPage } from '../features/public/models.tsx';
@@ -21,7 +22,9 @@ function Root() {
   }, [pathname]);
   return (
     <>
-      <Outlet />
+      <MaintenanceGate>
+        <Outlet />
+      </MaintenanceGate>
       <ScrollRestoration />
     </>
   );

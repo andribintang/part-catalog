@@ -128,7 +128,7 @@ it('beberapa publikasi menjadi satu notifikasi, dan yang dibatalkan tidak dikiri
   await sequelize.query('UPDATE jobs SET run_after = NOW(3)');
   expect(await processNextJob(handlers)).toBe(true);
   expect(send).toHaveBeenCalledTimes(1);
-  expect(JSON.parse(send.mock.calls[0]![1] as string)).toEqual({ title: '2 katalog diperbarui', body: 'Buku b, Buku a', url: '/' });
+  expect(JSON.parse(send.mock.calls[0]![1] as string)).toEqual({ title: '2 katalog diperbarui', body: 'Buku b, Buku a', url: '/', icon: '/icon-192.png' });
 });
 
 it('tidak mengantrekan apa pun bila notifikasi belum dikonfigurasi', async () => {
