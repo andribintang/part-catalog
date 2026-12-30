@@ -1,4 +1,4 @@
-import { type CatalogSummary, normalizePartNumber, partTitle, slugParamSchema } from '@pkh/shared';
+import { type CatalogSummary, motorUseLabel, normalizePartNumber, partTitle, slugParamSchema } from '@pkh/shared';
 import { AppError } from '../../middleware/errors.ts';
 import { getPublicCatalog, listPublicCatalogs } from '../catalogs/queries.ts';
 import { getPublicModel, listPublicCategories, listPublicModels } from '../motorcycles/queries.ts';
@@ -98,7 +98,7 @@ const PAGES: Record<string, Resolver> = {
     const path = `/part/${normalizePartNumber(p.partNumber)}`;
     // Nama yang berisi nomor pengganti bukan nama part.
     const name = partTitle(p) === p.name ? `${p.name}, ` : '';
-    const models = p.models.slice(0, 4).map((m) => m.name).join(', ');
+    const models = p.models.flatMap((m) => m.uses.map(motorUseLabel)).slice(0, 4).join(', ');
     return {
       status: 200,
       title: `${p.partNumber} ${partTitle(p)}`,

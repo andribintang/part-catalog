@@ -1,15 +1,16 @@
-import type {
-  AdminCatalog,
-  AdminCatalogDetail,
-  CatalogDetail,
-  CatalogSpots,
-  CatalogSummary,
-  CatalogVersion as VersionView,
-  PageHit,
-  PageSpots,
-  TextStatus,
-  ViewerDocument,
-  adminCatalogQuerySchema,
+import {
+  type AdminCatalog,
+  type AdminCatalogDetail,
+  type CatalogDetail,
+  type CatalogSpots,
+  type CatalogSummary,
+  type CatalogVersion as VersionView,
+  type PageHit,
+  type PageSpots,
+  type TextStatus,
+  type ViewerDocument,
+  type adminCatalogQuerySchema,
+  isYear,
 } from '@pkh/shared';
 import type { z } from 'zod';
 import { CatalogVersion } from '../../database/models.ts';
@@ -98,15 +99,22 @@ export const publicCatalogsOfModel = async (modelId: number) =>
     )
   ).map(publicSummary);
 
-/** Tiap kata harus ada di judul katalog atau nama modelnya. */
-export const findPublicCatalogs = async (words: string[], limit: number) =>
-  (
+/** Tahun di dalam periode katalog, atau di dalam tahun modelnya bila periodenya kosong. */
+const coversYearSql = (year: string) =>
+  `(COALESCE(k.period_start, m.year_start) <= ${year} AND COALESCE(IF(k.period_start IS NULL, m.year_end, k.period_end), 9999) >= ${year})`;
+
+/** Tiap kata harus ada di judul katalog atau nama modelnya. Tahun boleh juga berada di dalam periodenya. */
+export async function findPublicCatalogs(words: string[], limit: number) {
+  const named = words.some((w) => !isYear(w));
+  const conditions = words.map((w, i) => `(k.title LIKE :word${i} OR m.name LIKE :word${i}${named && isYear(w) ? ` OR ${coversYearSql(`:year${i}`)}` : ''})`);
+  return (
     await select<CatalogRow>(
-      `SELECT ${COLUMNS} ${FROM} WHERE ${PUBLIC} AND ${words.map((_, i) => `(k.title LIKE :word${i} OR m.name LIKE :word${i})`).join(' AND ')}
+      `SELECT ${COLUMNS} ${FROM} WHERE ${PUBLIC} AND ${conditions.join(' AND ')}
        ORDER BY k.published_at DESC, k.id DESC LIMIT :limit`,
-      { limit, ...Object.fromEntries(words.map((w, i) => [`word${i}`, likePattern(w)])) },
+      { limit, ...Object.fromEntries(words.flatMap((w, i) => [[`word${i}`, likePattern(w)], [`year${i}`, Number(w) || 0]])) },
     )
   ).map(publicSummary);
+}
 
 async function findPublic(slug: string) {
   const [row] = await select<CatalogRow>(`SELECT ${COLUMNS} ${FROM} WHERE ${PUBLIC} AND k.slug = :slug`, { slug });

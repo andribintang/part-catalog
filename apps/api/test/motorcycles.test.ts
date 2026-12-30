@@ -177,6 +177,20 @@ describe('foto', () => {
     expect(existsSync(fileOf(second.small))).toBe(false);
   });
 
+  it('foto yang sangat rinci pun disimpan di bawah 100 KB', async () => {
+    const agent = await admin();
+    const { id } = await addModel(agent);
+    // Derau acak adalah isi yang paling sulit dikompres.
+    const noise = await sharp({ create: { width: 1300, height: 975, channels: 3, background: '#888', noise: { type: 'gaussian', mean: 128, sigma: 60 } } }).jpeg({ quality: 80 }).toBuffer();
+    const { photo } = (await agent.post(`${ADMIN}/models/${id}/photo`).attach('photo', noise, 'a.jpg').expect(200)).body.data;
+    for (const url of [photo.small, photo.large]) {
+      const { body } = await client().get(url).expect(200);
+      expect(body.length).toBeLessThanOrEqual(100 * 1024);
+      const { width, height } = await sharp(body).metadata();
+      expect(width! / height!).toBeCloseTo(4 / 3, 1);
+    }
+  });
+
   it('menolak SVG, file palsu, dan file terlalu besar', async () => {
     const agent = await admin();
     const { id } = await addModel(agent);

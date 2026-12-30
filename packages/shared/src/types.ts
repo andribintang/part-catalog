@@ -1,3 +1,4 @@
+import type { MotorUse } from './years.ts';
 import type { Settings } from './schemas.ts';
 import type { Permission, RoleCode } from './permissions.ts';
 
@@ -234,7 +235,7 @@ export interface PriceInfo {
 }
 export type PartDetail = PartSummary & {
   /** Termasuk motor dan katalog yang masih memakai nomor lamanya. */
-  models: { id: number; name: string; slug: string }[];
+  models: { id: number; name: string; slug: string; uses: MotorUse[] }[];
   /** `number` adalah nomor yang tercetak di katalog itu: nomor part ini, atau nomor lama yang digantikannya. */
   catalogPages: { title: string; slug: string; pages: number[]; number: string }[];
   /** Nomor lama yang digantikan part ini. */

@@ -1,4 +1,4 @@
-import { type SearchResult, normalizePartNumber, type searchQuerySchema, wordsOf } from '@pkh/shared';
+import { type SearchResult, type Years, coversYear, isYear, normalizePartNumber, type searchQuerySchema, wordsOf } from '@pkh/shared';
 import type { z } from 'zod';
 import { select } from '../../services/db.ts';
 import { offsetOf, pageMeta } from '../../services/pagination.ts';
@@ -15,7 +15,7 @@ const FOLD = (column: string) => `REPLACE(REPLACE(${column}, 'O', '0'), 'I', '1'
 const fold = (text: string) => text.replace(/O/g, '0').replace(/I/g, '1');
 
 /** Yang bisa dituju kata pencarian: model, varian, atau katalog. "PCX 150" bisa berupa varian atau judul katalog dari model "PCX". */
-interface Target {
+interface Target extends Years {
   modelId: number;
   variantId: number | null;
   catalogId: number | null;
@@ -24,12 +24,13 @@ interface Target {
 const loadTargets = async (): Promise<Target[]> =>
   (
     await select<Omit<Target, 'words'> & { text: string }>(
-      `WITH m AS (SELECT m.id, CONCAT_WS(' ', m.name, m.model_code) AS text FROM motorcycle_models m JOIN motorcycle_categories c ON c.id = m.category_id
+      `WITH m AS (SELECT m.id, CONCAT_WS(' ', m.name, m.model_code) AS text, m.year_start, m.year_end FROM motorcycle_models m JOIN motorcycle_categories c ON c.id = m.category_id
          WHERE m.is_active AND c.is_active)
-       SELECT m.id AS modelId, NULL AS variantId, NULL AS catalogId, m.text FROM m
-       UNION ALL SELECT m.id, v.id, NULL, CONCAT_WS(' ', m.text, v.name) FROM m JOIN motorcycle_variants v ON v.model_id = m.id AND v.is_active
+       SELECT m.id AS modelId, NULL AS variantId, NULL AS catalogId, m.text, m.year_start AS yearStart, m.year_end AS yearEnd FROM m
+       UNION ALL SELECT m.id, v.id, NULL, CONCAT_WS(' ', m.text, v.name), COALESCE(v.year_start, m.year_start), IF(v.year_start IS NULL, m.year_end, v.year_end) FROM m JOIN motorcycle_variants v ON v.model_id = m.id AND v.is_active
        UNION ALL SELECT m.id, NULL, k.id, CONCAT_WS(' ', m.text, k.title, (SELECT GROUP_CONCAT(v.name SEPARATOR ' ') FROM catalog_variants cv
-         JOIN motorcycle_variants v ON v.id = cv.variant_id WHERE cv.catalog_id = k.id)) FROM m JOIN catalogs k ON k.model_id = m.id AND k.status = 'published'`,
+         JOIN motorcycle_variants v ON v.id = cv.variant_id WHERE cv.catalog_id = k.id)),
+         COALESCE(k.period_start, m.year_start), IF(k.period_start IS NULL, m.year_end, k.period_end) FROM m JOIN catalogs k ON k.model_id = m.id AND k.status = 'published'`,
     )
   ).map(({ text, ...t }) => ({ ...t, words: wordsOf(text) }));
 
@@ -38,19 +39,25 @@ function matchTargets(targets: Target[], tokens: string[]) {
   let covered: boolean[] = [];
   let best = 0;
   let found: Target[] = [];
+  let byYear = false;
   for (const t of targets) {
-    const hits = tokens.map((token) => t.words.some((w) => w.startsWith(token)));
+    const named = tokens.map((token) => t.words.some((w) => w.startsWith(token)));
+    // Tahun baru berarti bila motornya disebut: "pcx 2013", bukan "2013" saja.
+    const mentioned = named.some((hit, i) => hit && !isYear(tokens[i]!));
+    const hits = tokens.map((token, i) => named[i]! || (mentioned && isYear(token) && coversYear(t, Number(token))));
     const count = hits.filter(Boolean).length;
     if (!count || count < best) continue;
     if (count > best) {
       best = count;
       found = [];
       covered = tokens.map(() => false);
+      byYear = false;
     }
     found.push(t);
     covered = covered.map((c, i) => c || hits[i]!);
+    byYear ||= hits.some((hit, i) => hit && !named[i]);
   }
-  return { found, models: [...new Set(found.map((t) => t.modelId))], covered, all: best === tokens.length };
+  return { found, models: [...new Set(found.map((t) => t.modelId))], covered, byYear, all: best === tokens.length };
 }
 
 const PARTS_OF_TARGETS = `SELECT s.spare_part_id AS id FROM spare_part_compatibilities s JOIN motorcycle_variants mv ON mv.id = s.variant_id
@@ -71,7 +78,8 @@ async function partCondition(units: Unit[], targets: ReturnType<typeof matchTarg
   if (!ofTarget.length) return { sql: rest.join(' AND ') || 'FALSE', values };
   // Daftar kosong bukan SQL yang sah; 0 tidak pernah menjadi ID.
   const ids = {
-    models: [0, ...targets.found.filter((t) => !t.variantId && !t.catalogId).map((t) => t.modelId)],
+    // Bila tahun disebut, hanya varian dan katalog tahun itu yang dipakai, bukan semua katalog modelnya.
+    models: [0, ...(targets.byYear ? [] : targets.found.filter((t) => !t.variantId && !t.catalogId).map((t) => t.modelId))],
     variants: [0, ...targets.found.flatMap((t) => t.variantId ?? [])],
     catalogs: [0, ...targets.found.flatMap((t) => t.catalogId ?? [])],
   };
