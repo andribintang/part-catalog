@@ -24,13 +24,20 @@ export function PageHeader({ title, description, action }: { title: string; desc
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="display text-4xl break-words">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-muted">{description}</p>}
       </div>
       {action}
     </div>
   );
 }
+
+export const SectionTitle = ({ children }: { children: ReactNode }) => (
+  <h2 className="display mb-4 flex items-center gap-2.5 text-2xl">
+    <span className="h-5 w-2 -skew-x-12 bg-brand-600" aria-hidden />
+    <span>{children}</span>
+  </h2>
+);
 
 interface StateProps {
   icon: LucideIcon;

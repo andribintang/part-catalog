@@ -2,9 +2,9 @@ import type { Photo } from '@pkh/shared';
 import { Cog } from 'lucide-react';
 
 export const PartPhoto = ({ photo, name, size = 'small', className = '' }: { photo: Photo; name: string; size?: 'small' | 'large'; className?: string }) => (
-  <span className={`grid shrink-0 place-items-center overflow-hidden border border-line bg-white ${className}`}>
+  <span className={`relative grid shrink-0 place-items-center overflow-hidden border border-line bg-white ${className}`}>
     {photo ? (
-      <img src={photo[size]} alt={`Foto ${name}`} loading="lazy" decoding="async" className="size-full object-contain" />
+      <img src={photo[size]} alt={`Foto ${name}`} loading="lazy" decoding="async" className="absolute inset-0 size-full object-contain" />
     ) : (
       <Cog className="size-1/3 text-zinc-300" aria-hidden />
     )}

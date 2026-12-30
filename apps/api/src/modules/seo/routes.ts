@@ -55,7 +55,7 @@ export const seoRoutes = (limit: RequestHandler) =>
         scope: '/',
         display: 'standalone',
         background_color: '#ffffff',
-        theme_color: '#ffffff',
+        theme_color: '#121217',
         categories: ['utilities', 'shopping'],
         icons: [icon(192), icon(512), { ...icon(512), src: iconUrl(images.icon, 'maskable'), purpose: 'maskable' }],
         shortcuts: [

@@ -16,11 +16,11 @@ export const catalogItem = (c: CatalogSummary): LibraryItem => ({ kind: 'catalog
 export const CatalogList = ({ catalogs }: { catalogs: CatalogSummary[] }) => (
   <ul className="grid gap-3 md:grid-cols-2">
     {catalogs.map((c) => (
-      <li key={c.id} className="flex items-center rounded-2xl border border-line bg-white pr-2 transition-colors hover:border-zinc-400">
+      <li key={c.id} className="race-card flex items-center pr-2">
         <Link to={`/baca/${c.slug}`} className="flex h-full min-w-0 flex-1 items-center gap-4 p-3">
           <Cover url={c.coverUrl} className="h-24 w-18" />
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold break-words">{c.title}</span>
+            <span className="display block text-xl break-words normal-case">{c.title}</span>
             <span className="mt-0.5 block text-sm text-muted">{[c.model.name, formatYears(c.periodStart, c.periodEnd)].filter(Boolean).join(' · ')}</span>
             {c.variants.length > 0 && <span className="mt-0.5 line-clamp-1 text-sm text-muted">{c.variants.map((v) => v.name).join(', ')}</span>}
             <span className="mt-1.5 block text-sm text-muted">
