@@ -56,4 +56,6 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 - **PDF** yang diunggah diproses worker, bukan API. Bila versi katalog lama berstatus "Sedang diproses", periksa apakah worker berjalan.
 - **Pembatasan percobaan login** disimpan di memori, jadi jalankan satu proses API. Bila nanti perlu beberapa proses, penyimpanannya harus dipindah ke tempat bersama.
 
+Setelah domain aktif, daftarkan `https://domain-anda/sitemap.xml` di Google Search Console. Alamat di pratinjau tautan dan sitemap diambil dari `APP_ORIGIN`.
+
 Panduan deployment VPS (Nginx, PM2, SSL, backup) dibuat di Phase 5.

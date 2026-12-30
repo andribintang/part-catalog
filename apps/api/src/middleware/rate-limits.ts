@@ -21,6 +21,17 @@ export const createLimiters = () => ({
     // Pratinjau admin memuat banyak potongan PDF; endpoint-nya sudah wajib login.
     skip: (req) => /^\/admin\/catalogs\/\d+\/versions\/\d+\/(file\.pdf|thumbs\/)/.test(req.path),
   }),
+  /** Aplikasinya tetap terbuka saat batas terlampaui, hanya tanpa keterangan dari database. */
+  pages: limiter({
+    windowMs: MINUTE,
+    limit: env.API_RATE_LIMIT,
+    handler: (_req, res, next) => {
+      res.locals.limited = true;
+      next();
+    },
+  }),
+  /** Gambar pratinjau dan sitemap lebih berat untuk server. */
+  preview: limiter({ windowMs: MINUTE, limit: 120 }),
   files: limiter({ windowMs: MINUTE, limit: 3000 }),
   credentials: [
     limiter({ windowMs: 15 * MINUTE, limit: 10, skipSuccessfulRequests: true }),

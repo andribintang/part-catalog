@@ -20,7 +20,8 @@ const pdfUpload = multer({
   limits: { fileSize: env.UPLOAD_MAX_MB * 1024 * 1024, files: 1, fields: 1, fieldSize: 1000 },
 }).single('file');
 
-const PDF = { 'Content-Type': 'application/pdf' };
+// Yang diindeks mesin pencari adalah halaman bacanya; alamat file berganti setiap versi baru.
+const PDF = { 'Content-Type': 'application/pdf', 'X-Robots-Tag': 'noindex' };
 const WEBP = { 'Content-Type': 'image/webp' };
 /** Alamat memuat ID versi dan isinya tidak pernah berubah. */
 const IMMUTABLE = { 'Cache-Control': 'public, max-age=31536000, immutable' };

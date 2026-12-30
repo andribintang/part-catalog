@@ -6,7 +6,7 @@ import packageJson from './package.json' with { type: 'json' };
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(packageJson.version) },
-  server: { port: 5173, strictPort: true, proxy: { '/api': 'http://localhost:4000', '/media': 'http://localhost:4000' } },
+  server: { port: 5173, strictPort: true, proxy: { '/og/': 'http://localhost:4000', '/api': 'http://localhost:4000', '/media': 'http://localhost:4000' } },
   // CSP melarang font data:, jadi aset kecil tidak disisipkan ke CSS.
   build: { assetsInlineLimit: 0 },
   plugins: [

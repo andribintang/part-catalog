@@ -15,7 +15,8 @@ test('semua halaman publik tampil tanpa galat dan tanpa geser mendatar', async (
   page.on('pageerror', (e) => problems.push(e.message));
   // Galat console mencakup pelanggaran CSP. 401 dari /auth/me memang wajar sebelum login.
   page.on('console', (m) => {
-    if (m.type() === 'error' && !m.location().url.endsWith('/auth/me')) problems.push(m.text());
+    // 404 untuk halaman yang memang tidak ada juga wajar.
+    if (m.type() === 'error' && !/\/(auth\/me|tidak-ada)$/.test(m.location().url)) problems.push(m.text());
   });
   for (const width of [320, null]) {
     if (width) await page.setViewportSize({ width, height: 640 });
@@ -88,4 +89,17 @@ test('data admin tidak pernah masuk cache dan kode admin tidak ikut di-precache'
   });
   expect(urls.length).toBeGreaterThan(5);
   expect(urls.filter((u) => /\/api\/v1\/(admin|auth|me)|admin-/.test(u))).toEqual([]);
+});
+
+test('pratinjau tautan tersedia tanpa JavaScript dan alamat utama mengikuti navigasi', async ({ page, request }) => {
+  const html = await (await request.get('/katalog/matic')).text();
+  expect(html).toMatch(/<title>Matic \| PART KATALOG HONDA<\/title>/);
+  const image = /property="og:image" content="([^"]+)"/.exec(html)![1]!;
+  expect((await request.get(image)).headers()['content-type']).toBe('image/jpeg');
+  expect((await request.get('/tidak-ada')).status()).toBe(404);
+
+  await page.goto('/');
+  await page.getByRole('link', { name: /^Matic/ }).click();
+  await expect(page).toHaveTitle(/^Matic/);
+  expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toMatch(/\/katalog\/matic$/);
 });

@@ -12,6 +12,8 @@ import { applyPendingUpdate } from '../lib/service-worker.ts';
 function Root() {
   const { pathname } = useLocation();
   useEffect(() => {
+    // Menu bagikan di browser memakai alamat ini, jadi harus mengikuti halaman yang sedang dibuka.
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', window.location.origin + pathname);
     // Jangan memuat ulang tepat ketika pengguna mulai membaca katalog.
     if (!pathname.startsWith('/baca/')) applyPendingUpdate();
   }, [pathname]);

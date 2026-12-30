@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
@@ -22,6 +22,7 @@ import { partAdminRoutes, partPublicRoutes } from './modules/parts/routes.ts';
 import { priceAdminRoutes, pricePublicRoutes } from './modules/prices/routes.ts';
 import { publicRoutes } from './modules/public/routes.ts';
 import { searchRoutes } from './modules/search/routes.ts';
+import { pageRoute, seoRoutes } from './modules/seo/routes.ts';
 import { userRoutes } from './modules/users/routes.ts';
 
 const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -108,13 +109,13 @@ export function createApp() {
     express.static(join(env.STORAGE_DIR, 'images'), { immutable: true, maxAge: '1y', index: false, fallthrough: false }),
   );
 
+  app.use(seoRoutes(limiters.preview));
+
   if (existsSync(WEB_DIST)) {
     app.use('/pdfjs', express.static(join(WEB_DIST, 'pdfjs'), { immutable: true, maxAge: '1y', fallthrough: false }));
     app.use('/assets', express.static(join(WEB_DIST, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
     app.use(express.static(WEB_DIST, { index: false, cacheControl: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
-    app.get('/{*path}', (_req, res) => {
-      res.set('Cache-Control', 'no-cache').sendFile(join(WEB_DIST, 'index.html'), { cacheControl: false });
-    });
+    app.get('/{*path}', limiters.pages, pageRoute(readFileSync(join(WEB_DIST, 'index.html'), 'utf8')));
   }
 
   app.use(errorHandler);
