@@ -6,6 +6,8 @@ import { SearchForm } from '../../components/search-form.tsx';
 import { useConnectivity } from '../../lib/connectivity.ts';
 import { formatDateTime } from '../../lib/format.ts';
 import { syncOffline } from '../../lib/offline.ts';
+import { syncPush } from '../../lib/push.ts';
+import { useConfig } from './queries.ts';
 
 const NAV = [
   { to: '/', label: 'Beranda', icon: House },
@@ -29,6 +31,10 @@ function OfflineBanner() {
 export function PublicLayout() {
   const { pathname } = useLocation();
   useEffect(() => void syncOffline(), []);
+  const pushKey = useConfig().data?.pushKey;
+  useEffect(() => {
+    if (pushKey) void syncPush(pushKey).catch(() => {});
+  }, [pushKey]);
   const hasOwnSearch = pathname === '/' || pathname === '/cari';
   return (
     <div className="flex min-h-dvh flex-col">

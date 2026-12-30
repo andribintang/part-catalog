@@ -43,7 +43,7 @@ export const api = {
   get: <T>(path: string) => request<{ data: T }>('GET', path).then((r) => r.data),
   page: <T>(path: string) => request<Page<T>>('GET', path),
   post: <T = void>(path: string, body?: unknown) => request<{ data: T } | undefined>('POST', path, body).then((r) => r?.data as T),
-  delete: (path: string) => request<void>('DELETE', path),
+  delete: (path: string, body?: unknown) => request<void>('DELETE', path, body),
   put: (path: string, body: unknown) => request<void>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<{ data: T }>('PATCH', path, body).then((r) => r.data),
 };

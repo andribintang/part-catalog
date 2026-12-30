@@ -1,3 +1,4 @@
+import { sendAnnouncement } from './announce.ts';
 import { matchParts } from './match-parts.ts';
 import { commitImport, validateImport } from './price-import.ts';
 import { ocrCatalog, processCatalog } from './process-catalog.ts';
@@ -7,6 +8,7 @@ export const handlers: JobHandlers = {
   'catalog.process': processCatalog,
   'catalog.ocr': ocrCatalog,
   'catalog.match': matchParts,
+  'push.announce': sendAnnouncement,
   'import.validate': validateImport,
   'import.commit': commitImport,
 };

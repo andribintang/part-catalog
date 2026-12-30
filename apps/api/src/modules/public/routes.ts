@@ -2,6 +2,7 @@ import type { PublicConfig } from '@pkh/shared';
 import { Router } from 'express';
 import { QueryTypes } from 'sequelize';
 import packageJson from '../../../package.json' with { type: 'json' };
+import { env } from '../../config/env.ts';
 import { sequelize } from '../../database/connection.ts';
 import { SystemSetting } from '../../database/models.ts';
 
@@ -18,6 +19,7 @@ export const publicRoutes = Router()
     ]);
     const data: PublicConfig = {
       appName: typeof name?.valueJson === 'string' ? name.valueJson : 'PART KATALOG HONDA',
+      pushKey: env.VAPID_PUBLIC_KEY || null,
       version: packageJson.version,
       lastCatalogUpdate: updates?.catalog?.toISOString() ?? null,
       lastPriceUpdate: updates?.price?.toISOString() ?? null,

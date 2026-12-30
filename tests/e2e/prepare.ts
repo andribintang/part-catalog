@@ -7,7 +7,7 @@ import { ADMIN, E2E_PASSWORD, VIEWER } from './accounts.ts';
 if (!sequelize.getDatabaseName().endsWith('_test')) throw new Error('Tes E2E hanya boleh memakai database *_test.');
 
 await migrate();
-for (const table of ['jobs', 'import_batches', 'price_history']) await sequelize.query(`DELETE FROM ${table}`);
+for (const table of ['jobs', 'analytics_daily', 'search_logs', 'push_subscriptions', 'import_batches', 'price_history']) await sequelize.query(`DELETE FROM ${table}`);
 await sequelize.query('UPDATE spare_parts SET current_price_list_id = NULL');
 for (const table of ['price_list_items', 'price_lists', 'spare_parts', 'spare_part_categories']) await sequelize.query(`DELETE FROM ${table}`);
 await Catalog.update({ currentVersionId: null }, { where: {} });

@@ -6,6 +6,7 @@ export interface JobPayloads {
   'catalog.process': { versionId: number };
   'catalog.ocr': { versionId: number };
   'catalog.match': { versionId: number | null };
+  'push.announce': { since: string };
   'import.validate': { batchId: number };
   'import.commit': { batchId: number; replace: boolean };
 }

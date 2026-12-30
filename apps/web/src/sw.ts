@@ -1,3 +1,4 @@
+import type { PushMessage } from '@pkh/shared';
 import { clientsClaim } from 'workbox-core';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { type PrecacheEntry, cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching';
@@ -79,3 +80,22 @@ registerRoute(
     ],
   }),
 );
+
+// Pembaruan yang lebih baru menggantikan notifikasi lama yang belum dibuka.
+self.addEventListener('push', (event) => {
+  const { title, body, url } = event.data?.json() as PushMessage;
+  event.waitUntil(self.registration.showNotification(title, { body, tag: 'pembaruan', icon: '/icon-192.png', data: { url }, lang: 'id' }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const { url } = event.notification.data as { url: string };
+  event.waitUntil(
+    (async () => {
+      const target = new URL(url, self.location.origin).href;
+      const open = await self.clients.matchAll({ type: 'window' });
+      const same = open.find((c) => c.url === target);
+      return same ? same.focus() : self.clients.openWindow(target);
+    })(),
+  );
+});

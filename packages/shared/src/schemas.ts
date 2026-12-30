@@ -206,3 +206,28 @@ export const importRowsQuerySchema = pageQuerySchema.extend({ status: z.enum(['v
 export const importCommitSchema = z.object({ skipErrors: z.boolean().default(false), replace: z.boolean().default(false) });
 export const priceSettingsSchema = z.object({ allowExport: z.boolean() });
 export const IMPORT_MAX_MB = 20;
+
+/** Catatan pemakaian tanpa data pribadi: tidak ada ID perangkat, akun, atau alamat IP. */
+export const usageEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('visit') }),
+  z.object({ type: z.literal('catalog'), slug: slugText }),
+  z.object({ type: z.literal('search'), q: z.string().trim().min(2).max(100), found: z.boolean() }),
+]);
+export type UsageEvent = z.input<typeof usageEventSchema>;
+export const ANALYTICS_DAYS = [7, 30, 90] as const;
+export const analyticsQuerySchema = z.object({ days: z.coerce.number().pipe(z.literal(ANALYTICS_DAYS)).default(30) });
+
+// Server mengirim permintaan ke alamat ini, jadi hanya layanan push milik browser yang diterima.
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*(push\.apple\.com|notify\.windows\.com))$/;
+export const pushEndpointSchema = z.object({
+  endpoint: z
+    .url({ protocol: /^https$/ })
+    .max(1000)
+    .refine((v) => {
+      const { hostname, port, username, password } = new URL(v);
+      return PUSH_HOSTS.test(hostname) && !port && !username && !password;
+    }, 'Layanan notifikasi browser ini tidak didukung'),
+});
+export const pushSubscriptionSchema = pushEndpointSchema.extend({
+  keys: z.object({ p256dh: z.base64url().length(87), auth: z.base64url().length(22) }),
+});

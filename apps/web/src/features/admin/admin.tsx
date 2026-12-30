@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { NotFoundPage } from '../public/pages.tsx';
 import { AccountPage } from './account.tsx';
 import { ActivityPage } from './activity.tsx';
+import { AnalyticsPage } from './analytics.tsx';
 import { LoginPage } from './auth-pages.tsx';
 import { CatalogEditPage, NewCatalogPage } from './catalogs/catalog-edit.tsx';
 import { CatalogsPage } from './catalogs/catalogs.tsx';
@@ -25,6 +26,7 @@ export const adminRoutes: RouteObject[] = [
     element: <AdminLayout />,
     children: [
       { element: <RequirePermission permission="dashboard.view" />, children: [{ index: true, element: <OverviewPage /> }] },
+      { element: <RequirePermission permission="analytics.view" />, children: [{ path: 'statistik', element: <AnalyticsPage /> }] },
       { element: <RequirePermission permission="users.manage" />, children: [{ path: 'pengguna', element: <UsersPage /> }] },
       { element: <RequirePermission permission="logs.view" />, children: [{ path: 'aktivitas', element: <ActivityPage /> }] },
       {

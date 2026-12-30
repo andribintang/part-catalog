@@ -34,6 +34,7 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 | `UPLOAD_MAX_MB` | Batas ukuran PDF katalog, default 200 |
 | `API_RATE_LIMIT` | Permintaan API per menit per alamat IP, default 600 |
 | `X_ACCEL` | `true` agar Nginx yang mengirim file PDF. Aktifkan hanya bila lokasi internal `/_storage/` sudah dibuat |
+| `VAPID_*` | Sepasang kunci untuk notifikasi, dibuat sekali dengan `npm run vapid`. Kosong berarti tombol notifikasi tidak muncul. Bila kuncinya diganti, langganan lama tidak bisa menerima lagi sampai aplikasinya dibuka ulang di perangkat itu |
 | `DB_*` | Koneksi MySQL. Bila database ada di server lain, isi `DB_SSL=true` dan pakai sertifikat yang dipercaya |
 
 ## Perintah
@@ -44,6 +45,7 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 | `npm run build`, `npm start` | Build dan jalankan versi production; API juga menyajikan web |
 | `npm run start:worker` | Worker production yang memproses PDF. Jalankan tepat satu, di samping `npm start` |
 | `npm run db:migrate` | Terapkan migrasi baru dan samakan role. Aman diulang |
+| `npm run vapid` | Membuat kunci notifikasi untuk `.env` |
 | `npm run lint`, `npm run typecheck` | Pemeriksaan kode |
 | `npm test` | Tes API. Membuat ulang database `part_katalog_test` |
 | `npm run test:e2e` | Tes browser terhadap hasil build. Jalankan `npm run build` dahulu |
@@ -57,5 +59,7 @@ Perintah `admin:create` menampilkan kata sandi sementara **satu kali**. Buka <ht
 - **Pembatasan percobaan login** disimpan di memori, jadi jalankan satu proses API. Bila nanti perlu beberapa proses, penyimpanannya harus dipindah ke tempat bersama.
 
 Setelah domain aktif, daftarkan `https://domain-anda/sitemap.xml` di Google Search Console. Alamat di pratinjau tautan dan sitemap diambil dari `APP_ORIGIN`.
+
+Notifikasi dikirim worker sekitar 10 menit setelah publikasi, dan memerlukan HTTPS serta akses keluar ke layanan push browser (Google, Mozilla, Apple, Microsoft). Di iPhone, aplikasi harus dipasang ke layar utama lebih dulu.
 
 Panduan deployment VPS (Nginx, PM2, SSL, backup) dibuat di Phase 5.

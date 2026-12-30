@@ -3,6 +3,7 @@ import { logger } from './config/logger.ts';
 import { sequelize } from './database/connection.ts';
 import { handlers } from './jobs/handlers.ts';
 import { processNextJob, requeueInterrupted } from './jobs/queue.ts';
+import { pruneSearchLogs } from './modules/analytics/routes.ts';
 import { refreshPrices } from './modules/prices/current-prices.ts';
 import { todayWib } from './services/wib.ts';
 
@@ -20,6 +21,7 @@ while (running) {
     const today = todayWib();
     if (pricesDate !== today) {
       await refreshPrices();
+      await pruneSearchLogs();
       pricesDate = today;
     }
     if (!(await processNextJob(handlers))) await sleep(IDLE_MS);

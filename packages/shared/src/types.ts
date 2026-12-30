@@ -51,6 +51,8 @@ export interface Overview {
 
 export interface PublicConfig {
   appName: string;
+  /** Kunci publik notifikasi, atau null bila belum dikonfigurasi. */
+  pushKey: string | null;
   version: string;
   lastCatalogUpdate: string | null;
   lastPriceUpdate: string | null;
@@ -296,4 +298,28 @@ export interface SearchResult {
   catalogs: CatalogSummary[];
   /** Kata pencarian setelah salah ketiknya diperbaiki, bila itu yang dipakai. */
   corrected: string | null;
+}
+
+export interface UsageDay {
+  day: string;
+  visits: number;
+  catalogs: number;
+  searches: number;
+}
+export interface Analytics {
+  /** Satu baris per tanggal WIB, termasuk hari tanpa kegiatan. */
+  daily: UsageDay[];
+  topCatalogs: { id: number; title: string; modelName: string; total: number }[];
+  topSearches: { q: string; total: number }[];
+  /** Pencarian yang tidak menemukan apa pun. */
+  missedSearches: { q: string; total: number }[];
+  /** Null bila notifikasi belum dikonfigurasi di server. */
+  subscribers: number | null;
+}
+
+/** Isi notifikasi yang dikirim ke service worker. */
+export interface PushMessage {
+  title: string;
+  body: string;
+  url: string;
 }

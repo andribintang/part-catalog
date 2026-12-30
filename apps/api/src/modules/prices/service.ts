@@ -16,6 +16,7 @@ import { env } from '../../config/env.ts';
 import { sequelize } from '../../database/connection.ts';
 import { PriceImport, PriceList, SparePart, SystemSetting } from '../../database/models.ts';
 import { summarize } from '../../jobs/price-import.ts';
+import { announce } from '../../jobs/announce.ts';
 import { enqueue } from '../../jobs/queue.ts';
 import { AppError, notFound } from '../../middleware/errors.ts';
 import { logActivity } from '../../services/activity.ts';
@@ -84,7 +85,9 @@ export const publishPriceList = (req: Request, id: number) =>
     if (!items.length) throw conflict('EMPTY', 'Isi daftar harga sebelum mempublikasikannya');
     const busy = await PriceImport.count({ where: { priceListId: id, status: 'validating' }, transaction });
     if (busy) throw conflict('IMPORT_RUNNING', 'Tunggu sampai impor selesai');
-    await list.update({ status: 'published', publishedAt: new Date(), publishedBy: req.user!.id }, { transaction });
+    const publishedAt = new Date();
+    await list.update({ status: 'published', publishedAt, publishedBy: req.user!.id }, { transaction });
+    await announce(publishedAt, transaction);
     await recalculate(transaction, 'publish', req.user!.id, { listId: id });
     await logActivity(req, { action: 'price_list.published', ...entry(list), after: { name: list.name, effectiveFrom: list.effectiveFrom } }, transaction);
   });

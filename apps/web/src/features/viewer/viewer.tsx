@@ -9,6 +9,7 @@ import { ApiError, api } from '../../lib/api.ts';
 import { formatNumber, formatShortDate } from '../../lib/format.ts';
 import { useConnectivity } from '../../lib/connectivity.ts';
 import { keepForOffline } from '../../lib/offline.ts';
+import { countUsage } from '../../lib/usage.ts';
 import { useRecent } from '../../lib/use-recent.ts';
 import { useTitle } from '../../lib/use-title.ts';
 import { catalogItem } from '../public/catalogs.tsx';
@@ -228,6 +229,7 @@ export function CatalogReaderPage() {
   useRecent(item);
   useEffect(() => {
     if (!data) return;
+    countUsage({ type: 'catalog', slug: data.slug });
     const timer = setTimeout(() => void keepForOffline(data), OFFLINE_AFTER_MS);
     return () => clearTimeout(timer);
   }, [data]);

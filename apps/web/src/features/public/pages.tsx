@@ -1,6 +1,6 @@
 import type { PartHit } from '@pkh/shared';
 import { BookOpen, History, SearchX, Tag, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { SearchForm } from '../../components/search-form.tsx';
 import { Button, buttonClass } from '../../components/ui/button.tsx';
@@ -8,11 +8,13 @@ import { Pagination } from '../../components/ui/pagination.tsx';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
 import { formatDate, formatNumber } from '../../lib/format.ts';
 import { searches } from '../../lib/library.ts';
+import { countUsage } from '../../lib/usage.ts';
 import { useTitle } from '../../lib/use-title.ts';
 import { CatalogList } from './catalogs.tsx';
 import { CategoryGrid } from './categories.tsx';
 import { InstallCard } from './install-card.tsx';
 import { ModelBrowser, ModelGrid } from './models.tsx';
+import { NotificationCard } from './notification-card.tsx';
 import { PartRow } from './parts.tsx';
 import { useCategories, useConfig, useLatestCatalogs, useModels, useSearch } from './queries.ts';
 
@@ -73,7 +75,10 @@ export function HomePage() {
         </section>
       )}
 
-      <InstallCard />
+      <div className="space-y-3 empty:hidden">
+        <InstallCard />
+        <NotificationCard invite />
+      </div>
     </div>
   );
 }
@@ -119,10 +124,14 @@ const noteOf = (part: PartHit) => {
 function SearchResults({ q }: { q: string }) {
   const [page, setPage] = useState(1);
   const { data, error, refetch } = useSearch(q, page);
+  const found = data && data.meta.total + data.models.length + data.catalogs.length > 0;
+  useEffect(() => {
+    if (found !== undefined && q.length >= 2) countUsage({ type: 'search', q, found });
+  }, [q, found]);
   if (q.length < 2) return <p className="text-muted">Ketik minimal 2 karakter.</p>;
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
   if (!data) return <Skeleton className="h-48" />;
-  if (!data.meta.total && !data.models.length && !data.catalogs.length) {
+  if (!found) {
     return (
       <EmptyState icon={SearchX} title={`Tidak ada hasil untuk "${q}"`} action={<BrowseLink />}>
         Periksa penulisan Part Number, atau coba satu kata dari nama part.
@@ -215,6 +224,7 @@ export function AboutPage() {
         <p className="text-sm text-muted">Versi {__APP_VERSION__}</p>
       </Card>
       <InstallCard />
+      <NotificationCard />
     </div>
   );
 }

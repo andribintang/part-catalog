@@ -8,10 +8,12 @@ import { PartPage, PricesPage } from '../features/public/parts.tsx';
 import { ModelPage } from '../features/public/models.tsx';
 import { ApiError } from '../lib/api.ts';
 import { applyPendingUpdate } from '../lib/service-worker.ts';
+import { countUsage } from '../lib/usage.ts';
 
 function Root() {
   const { pathname } = useLocation();
   useEffect(() => {
+    if (!pathname.startsWith('/admin')) countUsage({ type: 'visit' });
     // Menu bagikan di browser memakai alamat ini, jadi harus mengikuti halaman yang sedang dibuka.
     document.querySelector('link[rel="canonical"]')?.setAttribute('href', window.location.origin + pathname);
     // Jangan memuat ulang tepat ketika pengguna mulai membaca katalog.

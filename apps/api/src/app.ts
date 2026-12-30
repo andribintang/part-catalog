@@ -14,6 +14,7 @@ import { apiNotFound, errorHandler } from './middleware/errors.ts';
 import { requireSameOrigin } from './middleware/origin.ts';
 import { createLimiters } from './middleware/rate-limits.ts';
 import { activityRoutes } from './modules/activity/routes.ts';
+import { analyticsRoutes, eventRoutes } from './modules/analytics/routes.ts';
 import { authRoutes } from './modules/auth/routes.ts';
 import { catalogAdminRoutes, catalogFileRoutes, catalogPublicRoutes } from './modules/catalogs/routes.ts';
 import { motorcycleAdminRoutes, motorcyclePublicRoutes } from './modules/motorcycles/routes.ts';
@@ -21,6 +22,7 @@ import { overviewRoutes } from './modules/overview/routes.ts';
 import { partAdminRoutes, partPublicRoutes } from './modules/parts/routes.ts';
 import { priceAdminRoutes, pricePublicRoutes } from './modules/prices/routes.ts';
 import { publicRoutes } from './modules/public/routes.ts';
+import { pushRoutes } from './modules/push/routes.ts';
 import { searchRoutes } from './modules/search/routes.ts';
 import { pageRoute, seoRoutes } from './modules/seo/routes.ts';
 import { userRoutes } from './modules/users/routes.ts';
@@ -67,6 +69,7 @@ export function createApp() {
   const admin = Router()
     .use(requireLogin)
     .use('/overview', overviewRoutes)
+    .use('/analytics', analyticsRoutes)
     .use('/users', userRoutes)
     .use('/activity-logs', activityRoutes)
     .use('/catalogs', catalogAdminRoutes)
@@ -91,6 +94,8 @@ export function createApp() {
     .use(partPublicRoutes)
     .use(pricePublicRoutes)
     .use(searchRoutes)
+    .use(eventRoutes(limiters.events))
+    .use(pushRoutes(limiters.events))
     .use(['/auth', '/admin'], (_req, res, next) => {
       res.set('Cache-Control', 'no-store');
       next();

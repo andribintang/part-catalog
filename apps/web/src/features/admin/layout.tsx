@@ -23,7 +23,7 @@ const NAV: Item[] = [
   { to: '/admin/katalog', label: 'Katalog PDF', icon: BookOpen, permission: 'catalogs.view' },
   { to: '/admin/part', label: 'Data part', icon: Cog, permission: 'parts.view' },
   { to: '/admin/harga', label: 'Daftar harga', icon: Tag, permission: 'prices.view' },
-  { label: 'Statistik', icon: BarChart3, permission: 'analytics.view' },
+  { to: '/admin/statistik', label: 'Statistik', icon: BarChart3, permission: 'analytics.view' },
   { to: '/admin/pengguna', label: 'Pengguna', icon: Users, permission: 'users.manage' },
   { to: '/admin/aktivitas', label: 'Log aktivitas', icon: History, permission: 'logs.view' },
   { label: 'Pengaturan', icon: Settings, permission: 'settings.manage' },

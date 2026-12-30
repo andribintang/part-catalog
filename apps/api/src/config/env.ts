@@ -30,6 +30,9 @@ const schema = z.object({
   UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(2000).default(200),
   /** Serahkan pengiriman file ke Nginx lewat X-Accel-Redirect (lokasi internal /_storage/). */
   X_ACCEL: z.stringbool().default(false),
+  /** Sepasang kunci untuk notifikasi. Kosong berarti notifikasi tidak ditawarkan. */
+  VAPID_PUBLIC_KEY: z.string().default(''),
+  VAPID_PRIVATE_KEY: z.string().default(''),
   DB_HOST: z.string().default('127.0.0.1'),
   DB_PORT: z.coerce.number().int().default(3306),
   /** Wajib untuk database di server lain; sertifikat server diperiksa. */
@@ -37,7 +40,7 @@ const schema = z.object({
   DB_NAME: z.string().min(1),
   DB_USER: z.string().min(1),
   DB_PASSWORD: z.string(),
-});
+}).refine((v) => !v.VAPID_PUBLIC_KEY === !v.VAPID_PRIVATE_KEY, 'VAPID_PUBLIC_KEY dan VAPID_PRIVATE_KEY harus diisi keduanya');
 
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {

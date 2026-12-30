@@ -32,6 +32,8 @@ export const createLimiters = () => ({
   }),
   /** Gambar pratinjau dan sitemap lebih berat untuk server. */
   preview: limiter({ windowMs: MINUTE, limit: 120 }),
+  /** Tanpa login dan menulis ke database. */
+  events: limiter({ windowMs: MINUTE, limit: Math.ceil(env.API_RATE_LIMIT / 5) }),
   files: limiter({ windowMs: MINUTE, limit: 3000 }),
   credentials: [
     limiter({ windowMs: 15 * MINUTE, limit: 10, skipSuccessfulRequests: true }),

@@ -4,6 +4,7 @@ import { ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.ts
 import { api } from '../../lib/api.ts';
 import { formatNumber } from '../../lib/format.ts';
 import { useTitle } from '../../lib/use-title.ts';
+import { VisitsSummary } from './analytics.tsx';
 import { ActivityList } from './activity.tsx';
 import { useCurrentUser } from './layout.tsx';
 import { can } from './session.ts';
@@ -43,6 +44,7 @@ export function OverviewPage() {
           )}
         </dl>
       )}
+      {can(user, 'analytics.view') && <VisitsSummary />}
       {can(user, 'logs.view') && (
         <section className="mt-10">
           <h2 className="mb-4 text-lg font-bold">Aktivitas terbaru</h2>

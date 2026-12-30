@@ -5,6 +5,7 @@ import type { Request } from 'express';
 import { QueryTypes, type Transaction } from 'sequelize';
 import { sequelize } from '../../database/connection.ts';
 import { Catalog, CatalogVersion, MotorcycleModel, MotorcycleVariant } from '../../database/models.ts';
+import { announce } from '../../jobs/announce.ts';
 import { enqueue } from '../../jobs/queue.ts';
 import { AppError, notFound } from '../../middleware/errors.ts';
 import { logActivity } from '../../services/activity.ts';
@@ -111,7 +112,9 @@ export const publishCatalog = (req: Request, id: number) =>
       throw new AppError(409, 'NOT_READY', 'Unggah PDF dan tunggu sampai selesai diproses sebelum mempublikasikan');
     }
     if (row.status === 'published') return;
-    await row.update({ status: 'published', publishedAt: new Date() }, { transaction });
+    const publishedAt = new Date();
+    await row.update({ status: 'published', publishedAt }, { transaction });
+    await announce(publishedAt, transaction);
     await logActivity(req, { action: 'catalog.published', entityType: 'catalog', entityId: id }, transaction);
   });
 
@@ -174,10 +177,9 @@ export const activateVersion = (req: Request, catalogId: number, versionId: numb
     const version = await findVersion(catalogId, versionId, transaction);
     if (version.processStatus !== 'ready') throw new AppError(409, 'NOT_READY', 'Versi ini belum selesai diproses');
     // Katalog terbit yang berganti isi tampil lagi sebagai "baru diperbarui".
-    await catalog.update(
-      { currentVersionId: versionId, ...(catalog.status === 'published' && { publishedAt: new Date() }) },
-      { transaction },
-    );
+    const published = catalog.status === 'published' && catalog.currentVersionId !== versionId && { publishedAt: new Date() };
+    await catalog.update({ currentVersionId: versionId, ...published }, { transaction });
+    if (published) await announce(published.publishedAt, transaction);
     const after = { versionLabel: version.versionLabel };
     await logActivity(req, { action: 'catalog.version_activated', entityType: 'catalog', entityId: catalogId, after }, transaction);
   });
