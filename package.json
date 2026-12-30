@@ -17,6 +17,7 @@
     "start:worker": "npm run start:worker -w @pkh/api",
     "db:migrate": "npm run migrate -w @pkh/api",
     "admin:create": "npm run admin:create -w @pkh/api --",
+    "backup:create": "npm run backup:create -w @pkh/api",
     "backup:restore": "npm run backup:restore -w @pkh/api --",
     "vapid": "web-push generate-vapid-keys",
     "lint": "eslint .",

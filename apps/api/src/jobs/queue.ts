@@ -71,5 +71,27 @@ export async function processNextJob(handlers: JobHandlers) {
   return true;
 }
 
-/** Hanya ada satu worker, jadi tugas "running" saat worker menyala berarti terputus di tengah jalan. */
-export const requeueInterrupted = () => sequelize.query("UPDATE jobs SET status = 'queued' WHERE status = 'running'");
+/** Status yang dilihat admin bila tugasnya menyerah. */
+const ABANDONED: Partial<Record<JobType, string>> = {
+  'catalog.process': "UPDATE catalog_versions SET process_status = 'failed', process_error = :message WHERE id = :versionId",
+  'catalog.ocr': "UPDATE catalog_versions SET process_status = 'ready', process_error = :message WHERE id = :versionId",
+  'import.validate': "UPDATE import_batches SET status = 'failed', error_message = :message WHERE id = :batchId",
+  'import.commit': "UPDATE import_batches SET status = 'ready', error_message = :message WHERE id = :batchId",
+};
+
+/**
+ * Hanya ada satu worker, jadi tugas "running" saat worker menyala berarti terputus di tengah jalan.
+ * Bila sudah berkali-kali terputus, tugas itu sendiri yang mungkin mematikan worker (misalnya memori habis).
+ */
+export async function requeueInterrupted() {
+  const interrupted = await sequelize.query<JobRow>("SELECT id, type, payload_json AS payload, attempts FROM jobs WHERE status = 'running'", {
+    type: QueryTypes.SELECT,
+  });
+  for (const { id, type, payload, attempts } of interrupted) {
+    const giveUp = attempts >= MAX_ATTEMPTS;
+    const message = 'Pemrosesan berulang kali terhenti. File ini mungkin terlalu berat untuk server.';
+    const sql = ABANDONED[type];
+    if (giveUp && sql) await sequelize.query(sql, { replacements: { ...payload, message } });
+    await sequelize.query('UPDATE jobs SET status = ?, last_error = ? WHERE id = ?', { replacements: [giveUp ? 'failed' : 'queued', giveUp ? message : null, id] });
+  }
+}

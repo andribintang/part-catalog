@@ -31,7 +31,8 @@ async function vocabulary() {
   if (cache?.key === key) return cache.words;
   const words = new Map<string, number>();
   const rows = await select<{ name: string }>('SELECT name FROM spare_parts WHERE is_active UNION ALL SELECT name FROM spare_part_categories');
-  for (const { name } of rows) for (const word of wordsOf(name)) words.set(word, (words.get(word) ?? 0) + 1);
+  // Angka murni tidak pernah ditebak, jadi tidak perlu disimpan.
+  for (const { name } of rows) for (const word of wordsOf(name)) if (!/^\d+$/.test(word)) words.set(word, (words.get(word) ?? 0) + 1);
   cache = { key, words };
   return words;
 }

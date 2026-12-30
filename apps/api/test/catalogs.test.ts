@@ -9,7 +9,7 @@ import { env } from '../src/config/env.ts';
 import { sequelize } from '../src/database/connection.ts';
 import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, MotorcycleVariant } from '../src/database/models.ts';
 import { handlers } from '../src/jobs/handlers.ts';
-import { processNextJob } from '../src/jobs/queue.ts';
+import { processNextJob, requeueInterrupted } from '../src/jobs/queue.ts';
 import { isOcrAvailable } from '../src/services/run-tool.ts';
 import { client, loginAs, makeUser, resetUsers } from './helpers.ts';
 import { makePdf } from './pdf.ts';
@@ -61,6 +61,20 @@ async function published(agent: Agent) {
   await agent.post(`${ADMIN}/${id}/publish`).expect(200);
   return id;
 }
+
+it('file yang berulang kali mematikan worker tidak dicoba selamanya', async () => {
+  const agent = await as('catalog_admin');
+  const { id } = await add(agent);
+  await upload(agent, id, makePdf(PAGES)).expect(201);
+  const interrupt = (attempts: number) => sequelize.query("UPDATE jobs SET status = 'running', attempts = ?", { replacements: [attempts] });
+  await interrupt(2);
+  await requeueInterrupted();
+  await interrupt(3);
+  expect((await detail(agent, id)).versions[0]!.processStatus).toBe('pending');
+  await requeueInterrupted();
+  expect((await detail(agent, id)).versions[0]).toMatchObject({ processStatus: 'failed', processError: expect.stringContaining('terlalu berat') });
+  expect(await processNextJob(handlers)).toBe(false);
+});
 
 describe('alur katalog', () => {
   it('diproses, dipublikasikan, bisa dibaca dan dicari publik, lalu tertutup saat publikasi dibatalkan', async () => {

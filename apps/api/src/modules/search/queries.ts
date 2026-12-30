@@ -45,10 +45,11 @@ function matchModels(models: ModelName[], tokens: string[]) {
   return { ids, covered, all: best === tokens.length };
 }
 
-const PARTS_OF_MODELS = `p.id IN (
-  SELECT s.spare_part_id FROM spare_part_compatibilities s JOIN motorcycle_variants mv ON mv.id = s.variant_id WHERE mv.is_active AND mv.model_id IN (:models)
+/** Tabel turunan membuat MySQL menghitung daftarnya sekali; UNION langsung di dalam IN diulang untuk setiap part. */
+const PARTS_OF_MODELS = `p.id IN (SELECT u.id FROM (
+  SELECT s.spare_part_id AS id FROM spare_part_compatibilities s JOIN motorcycle_variants mv ON mv.id = s.variant_id WHERE mv.is_active AND mv.model_id IN (:models)
   UNION SELECT r.spare_part_id FROM catalog_part_refs r JOIN catalog_pages g ON g.id = r.page_id
-  JOIN catalogs k ON k.current_version_id = g.version_id AND k.status = 'published' WHERE k.model_id IN (:models))`;
+  JOIN catalogs k ON k.current_version_id = g.version_id AND k.status = 'published' WHERE k.model_id IN (:models)) u)`;
 
 /**
  * Tiap kata harus cocok dengan nama, kategori, atau nomor part. Kata yang menunjuk model

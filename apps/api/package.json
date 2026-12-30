@@ -11,6 +11,7 @@
     "start:worker": "node dist/worker.js",
     "migrate": "tsx src/cli/migrate.ts",
     "admin:create": "tsx src/cli/create-admin.ts",
+    "backup:create": "tsx src/cli/create-backup.ts",
     "backup:restore": "tsx src/cli/restore-backup.ts",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"

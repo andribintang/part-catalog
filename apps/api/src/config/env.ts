@@ -15,6 +15,8 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(4000),
+  /** Hanya bisa dihubungi dari mesin ini; pengunjung masuk lewat reverse proxy. */
+  HOST: z.string().min(1).default('127.0.0.1'),
   APP_ORIGIN: z
     .url()
     .transform((v) => new URL(v).origin)

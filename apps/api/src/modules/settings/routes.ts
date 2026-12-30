@@ -8,9 +8,8 @@ import { enqueue } from '../../jobs/queue.ts';
 import { requirePermission } from '../../middleware/auth.ts';
 import { AppError, notFound } from '../../middleware/errors.ts';
 import { logActivity } from '../../services/activity.ts';
-import { BACKUP_NAME, listBackups } from '../../services/backups.ts';
+import { BACKUP_DIR, BACKUP_NAME, listBackups } from '../../services/backups.ts';
 import { iconUrl, logoUrl, removeBrandImage, storeBrandImage } from '../../services/branding.ts';
-import { sendStored } from '../../services/catalog-files.ts';
 import { execute, select } from '../../services/db.ts';
 import { type BrandImage, loadSettings, saveBrandImage, saveSettings } from '../../services/settings.ts';
 import { pushConfigured } from '../push/config.ts';
@@ -110,5 +109,7 @@ export const settingsRoutes = Router()
     if (!(await listBackups()).some((f) => f.name === name)) throw notFound('File backup tidak ditemukan');
     // Isinya mencakup data akun, jadi setiap unduhan dicatat.
     await logActivity(req, { action: 'backup.downloaded', after: { name } });
-    sendStored(res, `backups/${name}`, { 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' });
+    // Tidak lewat Nginx: folder backup sengaja hanya bisa dibaca aplikasi.
+    res.set({ 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="${name}"` });
+    res.sendFile(name, { root: BACKUP_DIR, cacheControl: false });
   });
