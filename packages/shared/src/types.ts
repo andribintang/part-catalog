@@ -149,6 +149,8 @@ export interface CatalogVersion {
   originalName: string;
   fileSize: number;
   pageCount: number | null;
+  /** Halaman pertama yang dicocokkan dengan data part; sebelumnya berisi petunjuk pemakaian. */
+  partsFromPage: number;
   textStatus: TextStatus | null;
   /** Jumlah Part Number terdaftar yang ditemukan di dalam PDF. */
   partCount: number;

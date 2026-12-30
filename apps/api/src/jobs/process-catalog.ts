@@ -72,6 +72,13 @@ async function makeThumbnails(path: string, folder: string, work: string) {
 
 const hasText = (text: string) => (text.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= MIN_CHARS;
 
+/**
+ * Katalog Honda diawali petunjuk pemakaian yang memuat contoh tabel part milik motor lain. Daftar part sebenarnya
+ * dimulai dari halaman berjudul "KELOMPOK MESIN" yang memuat kode kelompok (E-1, F-1). Bila tidak ada, semua halaman dipakai.
+ */
+const PARTS_START = /^KELOMPOK\s+(MESIN|RANGKA)\s[\s\S]*\b[EF]-\d/;
+const findPartsStart = (texts: string[]) => Math.max(0, texts.findIndex((text) => PARTS_START.test(text))) + 1;
+
 async function savePages(version: CatalogVersion, pages: PageInfo[], texts: string[], textStatus: TextStatus) {
   const { size } = await stat(pathsOf(version.filePath).document);
   await sequelize.transaction(async (transaction) => {
@@ -85,7 +92,7 @@ async function savePages(version: CatalogVersion, pages: PageInfo[], texts: stri
       });
     }
     await version.update(
-      { pageCount: pages.length, fileSize: size, textStatus, processStatus: 'ready', processError: null },
+      { pageCount: pages.length, partsFromPage: findPartsStart(texts), fileSize: size, textStatus, processStatus: 'ready', processError: null },
       { transaction },
     );
     await enqueue('catalog.match', { versionId: version.id }, transaction);

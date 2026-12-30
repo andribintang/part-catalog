@@ -9,7 +9,8 @@ export async function matchParts({ versionId }: { versionId: number | null }) {
   const versions = versionId ? [{ id: versionId }] : await select<{ id: number }>('SELECT DISTINCT version_id AS id FROM catalog_pages');
   for (const { id } of versions) {
     const pages = await select<{ id: number; text: string }>(
-      'SELECT id, text_content AS text FROM catalog_pages WHERE version_id = :id AND text_content IS NOT NULL',
+      `SELECT g.id, g.text_content AS text FROM catalog_pages g JOIN catalog_versions v ON v.id = g.version_id
+       WHERE g.version_id = :id AND g.text_content IS NOT NULL AND g.page_number >= v.parts_from_page`,
       { id },
     );
     const refs = pages.flatMap((page) => [...findPartNumbers(page.text, known)].map((partId) => [page.id, partId]));

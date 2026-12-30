@@ -93,6 +93,11 @@ export const catalogAdminRoutes = Router()
     await service.addVersion(req, idOf(req), req.file);
     res.status(201).json({ data: await queries.getAdminCatalog(idOf(req)) });
   })
+  .patch('/:id/versions/:versionId', update, async (req, res) => {
+    const { id, versionId } = versionParams.parse(req.params);
+    await service.setPartsFromPage(req, id, versionId);
+    res.json({ data: await queries.getAdminCatalog(id) });
+  })
   .delete('/:id/versions/:versionId', update, async (req, res) => {
     const { id, versionId } = versionParams.parse(req.params);
     await service.deleteVersion(req, id, versionId);

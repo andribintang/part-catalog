@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
-import { type Permission, catalogSchema, versionLabelSchema } from '@pkh/shared';
+import { type Permission, catalogSchema, partsFromPageSchema, versionLabelSchema } from '@pkh/shared';
 import type { Request } from 'express';
 import { QueryTypes, type Transaction } from 'sequelize';
 import { sequelize } from '../../database/connection.ts';
@@ -182,6 +182,21 @@ export const activateVersion = (req: Request, catalogId: number, versionId: numb
     if (published) await announce(published.publishedAt, transaction);
     const after = { versionLabel: version.versionLabel };
     await logActivity(req, { action: 'catalog.version_activated', entityType: 'catalog', entityId: catalogId, after }, transaction);
+  });
+
+export const setPartsFromPage = (req: Request, catalogId: number, versionId: number) =>
+  sequelize.transaction(async (transaction) => {
+    const { partsFromPage } = partsFromPageSchema.parse(req.body);
+    await findEditable(req, catalogId, transaction);
+    const version = await findVersion(catalogId, versionId, transaction);
+    if (version.processStatus !== 'ready') throw new AppError(409, 'NOT_READY', 'Versi ini belum selesai diproses');
+    if (partsFromPage > version.pageCount!) {
+      throw fieldError(422, 'VALIDATION', 'partsFromPage', `Katalog ini hanya memiliki ${version.pageCount} halaman`);
+    }
+    const before = { partsFromPage: version.partsFromPage };
+    await version.update({ partsFromPage }, { transaction });
+    await enqueue('catalog.match', { versionId }, transaction);
+    await logActivity(req, { action: 'catalog.parts_page_changed', entityType: 'catalog', entityId: catalogId, before, after: { partsFromPage } }, transaction);
   });
 
 export async function deleteVersion(req: Request, catalogId: number, versionId: number) {

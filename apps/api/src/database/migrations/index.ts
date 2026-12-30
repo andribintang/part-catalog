@@ -3,6 +3,7 @@ import { catalog } from './002-catalog.ts';
 import { partsAndPrices } from './003-parts-and-prices.ts';
 import { system } from './004-system.ts';
 import { priceComparison } from './005-price-comparison.ts';
+import { partsFromPage } from './006-parts-from-page.ts';
 
 export interface Migration {
   name: string;
@@ -10,4 +11,4 @@ export interface Migration {
 }
 
 /** Jangan mengubah migrasi yang sudah dirilis; tambahkan migrasi baru di akhir. */
-export const migrations: Migration[] = [accessControl, catalog, partsAndPrices, system, priceComparison];
+export const migrations: Migration[] = [accessControl, catalog, partsAndPrices, system, priceComparison, partsFromPage];

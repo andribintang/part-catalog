@@ -30,6 +30,7 @@ const LABELS: Record<string, string> = {
   'catalog.published': 'Mempublikasikan katalog',
   'catalog.unpublished': 'Membatalkan publikasi katalog',
   'catalog.version_uploaded': 'Mengunggah PDF katalog',
+  'catalog.parts_page_changed': 'Mengubah awal daftar part katalog',
   'catalog.version_activated': 'Mengganti versi katalog',
   'catalog.version_deleted': 'Menghapus versi katalog',
   'catalog.ocr_requested': 'Menjalankan OCR katalog',

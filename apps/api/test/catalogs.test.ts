@@ -7,7 +7,7 @@ import type { AdminCatalogDetail, RoleCode } from '@pkh/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { env } from '../src/config/env.ts';
 import { sequelize } from '../src/database/connection.ts';
-import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, MotorcycleVariant } from '../src/database/models.ts';
+import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, MotorcycleVariant, SparePart } from '../src/database/models.ts';
 import { handlers } from '../src/jobs/handlers.ts';
 import { processNextJob, requeueInterrupted } from '../src/jobs/queue.ts';
 import { isOcrAvailable } from '../src/services/run-tool.ts';
@@ -115,6 +115,30 @@ describe('alur katalog', () => {
 
     await agent.post(`${ADMIN}/${id}/unpublish`).expect(200);
     expect((await client().get(fileUrl)).status).toBe(404);
+  });
+
+  it('contoh nomor di halaman petunjuk tidak dianggap part motor ini, dan awalnya bisa dikoreksi', async () => {
+    const agent = await as('catalog_admin');
+    const editor = await as('viewer');
+    const numbers = ['99999UJIA01', '99999UJIA02'];
+    await SparePart.bulkCreate(numbers.map((n) => ({ partNumber: n, partNumberNorm: n, name: 'CONTOH', categoryId: null, supersededById: null, isActive: true })));
+    try {
+      const { id } = await add(agent);
+      const pages = ['DAFTAR ISI\nKELOMPOK MESIN 2\nKELOMPOK RANGKA 3', 'Cara mencari part\nKELOMPOK MESIN\nE-2 99999-UJI-A01', 'KELOMPOK MESIN\nE-1 PENUTUP CONTOH', 'E-1 PENUTUP CONTOH\n1 99999-UJI-A02 CONTOH'];
+      await upload(agent, id, makePdf(pages)).expect(201);
+      await runJobs();
+      const version = (await detail(agent, id)).versions[0]!;
+      expect(version).toMatchObject({ partsFromPage: 3, partCount: 1 });
+
+      const url = `${ADMIN}/${id}/versions/${version.id}`;
+      await editor.patch(url).send({ partsFromPage: 1 }).expect(403);
+      for (const partsFromPage of [0, 5, 'x']) await agent.patch(url).send({ partsFromPage }).expect(422);
+      await agent.patch(url).send({ partsFromPage: 1 }).expect(200);
+      await runJobs();
+      expect((await detail(agent, id)).versions[0]).toMatchObject({ partsFromPage: 1, partCount: 2 });
+    } finally {
+      await SparePart.destroy({ where: { partNumberNorm: numbers } });
+    }
   });
 
   it('mengganti PDF tanpa mengganggu versi terbit sampai versi baru dipilih', async () => {
