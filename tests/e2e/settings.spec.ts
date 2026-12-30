@@ -48,7 +48,7 @@ test.describe('mode perbaikan', () => {
     maintenance = { message: '', bypass: true };
     await page.goto('/harga');
     await expect(page.getByText('Mode perbaikan aktif')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Daftar harga' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Daftar harga', exact: true })).toBeVisible();
     maintenance = null;
     await page.reload();
     await expect(page.getByText('Mode perbaikan aktif')).toBeHidden();

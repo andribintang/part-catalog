@@ -111,3 +111,20 @@ test('pratinjau tautan tersedia tanpa JavaScript dan alamat utama mengikuti navi
   await expect(page).toHaveTitle(/^Matic/);
   expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toMatch(/\/katalog\/matic$/);
 });
+
+test('halaman publik memakai lebar monitor tanpa meluber', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  for (const width of [1024, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/', '/katalog', '/harga', '/tersimpan', '/tentang']) {
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      const [content, overflow] = await page.evaluate(() => [
+        document.querySelector('#konten')!.clientWidth / window.innerWidth,
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ]);
+      expect(content, `${path} di ${width}`).toBeGreaterThan(0.85);
+      expect(overflow, `${path} di ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
+});

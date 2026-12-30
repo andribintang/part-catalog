@@ -41,7 +41,7 @@ const Hero = ({ model }: { model: ModelSummary | undefined }) => (
         </div>
       </div>
       {model && (
-        <Link to={`/motor/${model.slug}`} className="animate-launch group ml-auto hidden w-[84%] md:block">
+        <Link to={`/motor/${model.slug}`} className="animate-launch group ml-auto hidden w-[84%] max-w-136 md:block xl:mx-auto">
           <span className="slant block bg-white">
             <img src={model.photo!.large} alt={`Foto ${model.name}`} className="aspect-4/3 w-full object-contain px-[17%] transition-transform duration-300 group-hover:scale-104" />
           </span>
@@ -98,7 +98,7 @@ export function HomePage() {
         </section>
       )}
 
-      <div className="space-y-3 empty:hidden">
+      <div className="grid gap-3 empty:hidden lg:grid-cols-[repeat(auto-fit,minmax(24rem,1fr))]">
         <InstallCard />
         <NotificationCard invite />
       </div>
@@ -108,10 +108,17 @@ export function HomePage() {
 
 export function CatalogPage() {
   useTitle('Katalog');
+  const { data: catalogs } = useLatestCatalogs(12);
   return (
     <>
       <PageHeader title="Katalog part" description="Pilih jenis motor untuk melihat model dan katalognya." />
       <CategoryGrid />
+      {!!catalogs?.data.length && (
+        <section className="mt-10">
+          <SectionTitle>Katalog terbaru</SectionTitle>
+          <CatalogList catalogs={catalogs.data} />
+        </section>
+      )}
     </>
   );
 }
@@ -243,32 +250,34 @@ export function AboutPage() {
   const { appName } = useBrand();
   const company = useConfig().data?.company;
   return (
-    <div className="max-w-2xl space-y-4">
+    <>
       <PageHeader title="Tentang aplikasi" />
-      <Card className="space-y-4 p-6 leading-relaxed">
-        <p>
-          {appName} membantu mekanik, bengkel, toko, dan pemilik motor menemukan Part Number, katalog, dan Harga
-          Eceran Tertinggi spare part sepeda motor Honda.
-        </p>
-        <p className="text-muted">
-          Honda adalah merek dagang milik pemegang haknya. Pastikan kembali Part Number dan harga ke dealer resmi sebelum
-          bertransaksi.
-        </p>
-        <p className="text-sm text-muted">Versi {__APP_VERSION__}</p>
-      </Card>
-      {company && Object.values(company).some(Boolean) && (
-        <Card className="p-6">
-          <h2 className="font-semibold">{company.name || 'Hubungi kami'}</h2>
-          {company.address && <p className="mt-1 text-muted">{company.address}</p>}
-          <div className="mt-1 flex flex-wrap gap-x-6">
-            {company.phone && <a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`} className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline">{company.phone}</a>}
-            {company.email && <a href={`mailto:${company.email}`} className="inline-flex min-h-11 min-w-0 items-center font-medium break-all underline-offset-4 hover:underline">{company.email}</a>}
-          </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card className="space-y-4 p-6 leading-relaxed">
+          <p>
+            {appName} membantu mekanik, bengkel, toko, dan pemilik motor menemukan Part Number, katalog, dan Harga
+            Eceran Tertinggi spare part sepeda motor Honda.
+          </p>
+          <p className="text-muted">
+            Honda adalah merek dagang milik pemegang haknya. Pastikan kembali Part Number dan harga ke dealer resmi sebelum
+            bertransaksi.
+          </p>
+          <p className="text-sm text-muted">Versi {__APP_VERSION__}</p>
         </Card>
-      )}
-      <InstallCard />
-      <NotificationCard />
-    </div>
+        {company && Object.values(company).some(Boolean) && (
+          <Card className="p-6">
+            <h2 className="font-semibold">{company.name || 'Hubungi kami'}</h2>
+            {company.address && <p className="mt-1 text-muted">{company.address}</p>}
+            <div className="mt-1 flex flex-wrap gap-x-6">
+              {company.phone && <a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`} className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline">{company.phone}</a>}
+              {company.email && <a href={`mailto:${company.email}`} className="inline-flex min-h-11 min-w-0 items-center font-medium break-all underline-offset-4 hover:underline">{company.email}</a>}
+            </div>
+          </Card>
+        )}
+        <InstallCard />
+        <NotificationCard />
+      </div>
+    </>
   );
 }
 

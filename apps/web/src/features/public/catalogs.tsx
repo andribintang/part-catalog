@@ -15,7 +15,7 @@ export const Cover = ({ url, className = '' }: { url: string | null; className?:
 export const catalogItem = (c: CatalogSummary): LibraryItem => ({ kind: 'catalog', url: `/baca/${c.slug}`, title: c.title, detail: c.model.name });
 
 export const CatalogList = ({ catalogs }: { catalogs: CatalogSummary[] }) => (
-  <ul className="grid gap-3 md:grid-cols-2">
+  <ul className="grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(26rem,1fr))]">
     {catalogs.map((c) => (
       <li key={c.id} className="race-card flex items-center pr-2">
         <Link to={`/baca/${c.slug}`} className="flex h-full min-w-0 flex-1 items-center gap-4 p-3">

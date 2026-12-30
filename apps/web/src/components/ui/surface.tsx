@@ -25,7 +25,7 @@ export function PageHeader({ title, description, action }: { title: string; desc
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 className="display text-4xl break-words">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-muted">{description}</p>}
+        {description && <p className="mt-1.5 max-w-3xl text-muted">{description}</p>}
       </div>
       {action}
     </div>

@@ -115,51 +115,55 @@ export function SettingsPage() {
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
   if (!data) return <Skeleton className="h-96" />;
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-3xl xl:max-w-none">
       <PageHeader title="Pengaturan" />
-      <div className="space-y-4">
-        <TextSection
-          title="Identitas aplikasi"
-          settings={data}
-          fields={[
-            { name: 'appName', label: 'Nama aplikasi', hint: 'Tampil di judul halaman, hasil pencarian Google, dan pratinjau tautan.' },
-            { name: 'shortName', label: 'Nama pendek', hint: 'Tampil di bawah ikon pada layar utama HP. Maksimal 15 karakter.' },
-            { name: 'description', label: 'Deskripsi', hint: 'Tampil di hasil pencarian Google dan pratinjau tautan.' },
-          ]}
-        >
-          <div className="mt-4 border-t border-line pt-2">
-            <Toggle settings={data} name="searchIndexing" label="Izinkan Google menampilkan aplikasi ini" note="Matikan selama data belum siap untuk umum." />
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
+        <div className="min-w-0 space-y-4">
+          <TextSection
+            title="Identitas aplikasi"
+            settings={data}
+            fields={[
+              { name: 'appName', label: 'Nama aplikasi', hint: 'Tampil di judul halaman, hasil pencarian Google, dan pratinjau tautan.' },
+              { name: 'shortName', label: 'Nama pendek', hint: 'Tampil di bawah ikon pada layar utama HP. Maksimal 15 karakter.' },
+              { name: 'description', label: 'Deskripsi', hint: 'Tampil di hasil pencarian Google dan pratinjau tautan.' },
+            ]}
+          >
+            <div className="mt-4 border-t border-line pt-2">
+              <Toggle settings={data} name="searchIndexing" label="Izinkan Google menampilkan aplikasi ini" note="Matikan selama data belum siap untuk umum." />
+            </div>
+          </TextSection>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <PhotoCard title="Logo" noun="logo" photo={data.logo} path="/admin/settings/images/logo" canEdit onChanged={refresh}>
+              <Preview src={data.logo} empty="Memakai logo bawaan" className="max-h-16 max-w-full object-contain" />
+            </PhotoCard>
+            <PhotoCard title="Ikon aplikasi" noun="ikon" photo={data.icon} path="/admin/settings/images/icon" canEdit onChanged={refresh}>
+              <Preview src={data.icon ?? '/icon-192.png'} empty="" className="size-20 rounded-2xl" />
+              <p className="mt-3 text-sm text-muted">Persegi, sebaiknya 512 x 512 piksel. Dipakai di tab browser, layar utama HP, dan notifikasi.</p>
+            </PhotoCard>
           </div>
-        </TextSection>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <PhotoCard title="Logo" noun="logo" photo={data.logo} path="/admin/settings/images/logo" canEdit onChanged={refresh}>
-            <Preview src={data.logo} empty="Memakai logo bawaan" className="max-h-16 max-w-full object-contain" />
-          </PhotoCard>
-          <PhotoCard title="Ikon aplikasi" noun="ikon" photo={data.icon} path="/admin/settings/images/icon" canEdit onChanged={refresh}>
-            <Preview src={data.icon ?? '/icon-192.png'} empty="" className="size-20 rounded-2xl" />
-            <p className="mt-3 text-sm text-muted">Persegi, sebaiknya 512 x 512 piksel. Dipakai di tab browser, layar utama HP, dan notifikasi.</p>
-          </PhotoCard>
+          <TextSection
+            title="Informasi perusahaan"
+            note="Tampil di halaman Tentang. Isian yang kosong tidak ditampilkan."
+            settings={data}
+            fields={[
+              { name: 'companyName', label: 'Nama perusahaan' },
+              { name: 'companyAddress', label: 'Alamat' },
+              { name: 'companyPhone', label: 'Telepon', type: 'tel' },
+              { name: 'companyEmail', label: 'Email', type: 'email' },
+            ]}
+          />
         </div>
-        <TextSection
-          title="Informasi perusahaan"
-          note="Tampil di halaman Tentang. Isian yang kosong tidak ditampilkan."
-          settings={data}
-          fields={[
-            { name: 'companyName', label: 'Nama perusahaan' },
-            { name: 'companyAddress', label: 'Alamat' },
-            { name: 'companyPhone', label: 'Telepon', type: 'tel' },
-            { name: 'companyEmail', label: 'Email', type: 'email' },
-          ]}
-        />
-        <UploadSection settings={data} />
-        <Card className="p-5">
-          <h2 className="text-lg font-bold">Notifikasi</h2>
-          {!data.pushConfigured && <p className="mt-1 text-sm text-muted">Belum aktif karena kunci VAPID belum diisi di server.</p>}
-          <Toggle settings={data} name="notifyCatalogs" label="Kabari pelanggan saat katalog terbit atau diganti" disabled={!data.pushConfigured} />
-          <Toggle settings={data} name="notifyPrices" label="Kabari pelanggan saat daftar harga terbit" disabled={!data.pushConfigured} />
-        </Card>
-        <MaintenanceSection settings={data} />
-        <BackupSection settings={data} />
+        <div className="min-w-0 space-y-4">
+          <UploadSection settings={data} />
+          <Card className="p-5">
+            <h2 className="text-lg font-bold">Notifikasi</h2>
+            {!data.pushConfigured && <p className="mt-1 text-sm text-muted">Belum aktif karena kunci VAPID belum diisi di server.</p>}
+            <Toggle settings={data} name="notifyCatalogs" label="Kabari pelanggan saat katalog terbit atau diganti" disabled={!data.pushConfigured} />
+            <Toggle settings={data} name="notifyPrices" label="Kabari pelanggan saat daftar harga terbit" disabled={!data.pushConfigured} />
+          </Card>
+          <MaintenanceSection settings={data} />
+          <BackupSection settings={data} />
+        </div>
       </div>
     </div>
   );

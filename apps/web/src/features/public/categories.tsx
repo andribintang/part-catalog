@@ -10,7 +10,7 @@ export function CategoryGrid() {
   const { data, error, refetch } = useCategories();
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       {!data && Array.from({ length: 5 }, (_, i) => <li key={i}><Skeleton className="h-20" /></li>)}
       {data?.map((c) => {
         const Icon = ICONS[c.slug] ?? Bike;
@@ -18,7 +18,7 @@ export function CategoryGrid() {
           <li key={c.id}>
             <Link
               to={`/katalog/${c.slug}`}
-              className={`race-card group flex h-20 items-center gap-4 px-4 ${c.modelCount ? '' : 'text-muted'}`}
+              className={`race-card group flex h-full min-h-20 items-center gap-4 px-4 py-3 ${c.modelCount ? '' : 'text-muted'}`}
             >
               <Icon className={`size-6 ${c.modelCount ? 'text-brand-600' : 'text-zinc-400'}`} aria-hidden />
               <span className="flex-1">

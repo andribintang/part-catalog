@@ -98,7 +98,7 @@ export function AdminLayout() {
       <aside className={`fixed inset-x-0 top-16 bottom-0 z-10 bg-white lg:inset-x-auto lg:top-0 lg:left-0 lg:block lg:w-64 lg:border-r lg:border-line ${open ? 'block' : 'hidden'}`}>
         <Sidebar user={user} />
       </aside>
-      <main className="mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-10">
+      <main className="mx-auto max-w-[96rem] px-4 py-6 lg:px-8 lg:py-10">
         <Outlet context={user} />
       </main>
     </div>
