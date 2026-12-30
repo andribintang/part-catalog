@@ -109,6 +109,15 @@ test('katalog dari unggah PDF sampai dibaca dan dibagikan', async ({ page, isMob
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await panel.getByRole('link', { name: /UJI-000-A20/ }).click();
   await expect(page.getByRole('heading', { name: 'KAMPAS CONTOH' })).toBeVisible();
+  // Motor pemakai part tampil sebagai popup, tanpa pindah halaman
+  const partUrl = page.url();
+  await page.getByRole('button', { name: model }).click();
+  const motor = page.getByRole('dialog', { name: model });
+  await expect(motor.getByRole('link', { name: 'Halaman 20' })).toBeVisible();
+  await expect(motor.getByRole('link', { name: `Semua katalog ${model}` })).toBeVisible();
+  expect(page.url()).toBe(partUrl);
+  await motor.getByRole('button', { name: 'Tutup' }).click();
+  await expect(motor).toBeHidden();
   await page.goBack();
   await expect(number).toHaveValue('20');
   await expect(panel.getByRole('link', { name: /UJI-000-A20/ })).toBeVisible();

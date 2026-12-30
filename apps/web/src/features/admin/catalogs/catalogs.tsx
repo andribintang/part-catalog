@@ -57,7 +57,7 @@ export function CatalogsPage() {
               {data.data.map((c) => (
                 <li key={c.id}>
                   <Link to={`/admin/katalog/${c.id}`} className="flex items-center gap-4 px-4 py-3 hover:bg-canvas">
-                    <Cover url={c.coverUrl} className="h-16 w-12" />
+                    <Cover url={c.coverUrl} className="w-24" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold break-words">{c.title}</span>
                       <span className="mt-0.5 block text-sm text-muted">{c.model.name}</span>
