@@ -8,6 +8,7 @@ import { discontinuedAndSynonyms } from './007-discontinued-and-synonyms.ts';
 import { pageSpots } from './008-page-spots.ts';
 import { rereadSpots } from './009-reread-spots.ts';
 import { cleanPartNames } from './010-clean-part-names.ts';
+import { catalogPhoto } from './011-catalog-photo.ts';
 
 export interface Migration {
   name: string;
@@ -15,4 +16,4 @@ export interface Migration {
 }
 
 /** Jangan mengubah migrasi yang sudah dirilis; tambahkan migrasi baru di akhir. */
-export const migrations: Migration[] = [accessControl, catalog, partsAndPrices, system, priceComparison, partsFromPage, discontinuedAndSynonyms, pageSpots, rereadSpots, cleanPartNames];
+export const migrations: Migration[] = [accessControl, catalog, partsAndPrices, system, priceComparison, partsFromPage, discontinuedAndSynonyms, pageSpots, rereadSpots, cleanPartNames, catalogPhoto];

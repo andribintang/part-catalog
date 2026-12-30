@@ -43,6 +43,7 @@ Setelah itu, aplikasi mencocokkan sendiri Part Number di halaman katalog dengan 
 2. **Unggah PDF**. File besar diproses dulu; Anda boleh meninggalkan halaman ini.
 3. Pilih **Pratinjau** dan periksa beberapa halaman, lalu **Publikasikan**.
 
+- **Gambar sampul (opsional).** Unggah gambar di halaman katalog itu untuk dipakai sebagai thumbnail, sebaiknya mendatar 16:9. Tanpa gambar, yang tampil adalah halaman pertama PDF. **Hapus gambar** mengembalikannya ke halaman pertama PDF.
 - **Periksa awal daftar part.** Halaman petunjuk di depan katalog memuat contoh nomor milik motor lain. Aplikasi mengenali awal daftar part ("KELOMPOK MESIN") dan mengabaikan halaman sebelumnya. Bila angkanya salah, atau tertulis halaman 1 padahal ada halaman petunjuk, pilih **Ubah awal daftar part**.
 - **PDF hasil scan** tidak memiliki teks, sehingga nomor di dalamnya tidak bisa dicari. Pilih **Jalankan OCR** di halaman katalog itu. Prosesnya bisa lama, dan hasilnya bisa salah membaca angka.
 - **PDF terkunci** ditolak. Mintalah versi tanpa kunci.

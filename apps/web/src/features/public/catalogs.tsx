@@ -7,7 +7,7 @@ import type { LibraryItem } from '../../lib/library.ts';
 
 /** Sampul tampil utuh: judul ada di tepi atas dan gambar motornya sampai ke tepi bawah. */
 export const Cover = ({ url, className = '' }: { url: string | null; className?: string }) => (
-  <span className={`relative grid aspect-video shrink-0 place-items-center overflow-hidden rounded-lg border border-line ${url ? 'bg-white' : 'bg-canvas'} ${className}`}>
+  <span data-testid="cover" className={`relative grid aspect-video shrink-0 place-items-center overflow-hidden rounded-lg border border-line ${url ? 'bg-white' : 'bg-canvas'} ${className}`}>
     {url ? <img src={url} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-contain" /> : <BookOpen className="size-6 text-zinc-300" aria-hidden />}
   </span>
 );

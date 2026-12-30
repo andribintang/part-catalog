@@ -4,6 +4,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AdminCatalogDetail, CatalogSpots, PageParts, RoleCode } from '@pkh/shared';
+import sharp from 'sharp';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { env } from '../src/config/env.ts';
 import { sequelize } from '../src/database/connection.ts';
@@ -41,6 +42,7 @@ beforeEach(async () => {
 afterAll(async () => {
   await reset();
   await rm(join(env.STORAGE_DIR, 'catalogs'), { recursive: true, force: true });
+  await rm(join(env.STORAGE_DIR, 'images', 'catalogs'), { recursive: true, force: true });
 });
 
 async function as(role: RoleCode) {
@@ -61,6 +63,45 @@ async function published(agent: Agent) {
   await agent.post(`${ADMIN}/${id}/publish`).expect(200);
   return id;
 }
+
+it('gambar sampul menggantikan halaman pertama PDF, dan kembali semula saat dihapus', async () => {
+  const agent = await as('catalog_admin');
+  const id = await published(agent);
+  const cover = async () => (await client().get('/api/v1/catalogs').expect(200)).body.data[0].coverUrl as string;
+  const png = (background: string) => sharp({ create: { width: 1600, height: 900, channels: 3, background } }).png().toBuffer();
+  const send = (data: Buffer) => agent.post(`${ADMIN}/${id}/photo`).attach('photo', data, 'sampul.png');
+  const fileOf = (url: string) => join(env.STORAGE_DIR, 'images', url.replace('/media/', ''));
+  const first = await cover();
+  expect(first).toMatch(/\/thumbs\/1\.webp$/);
+  expect(await detail(agent, id)).toMatchObject({ hasPhoto: false });
+
+  await send(Buffer.from('bukan gambar')).expect(422);
+  expect((await agent.post(`${ADMIN}/${id}/photo`)).status).toBe(422);
+  expect(await cover()).toBe(first);
+
+  expect((await send(await png('#c00')).expect(200)).body.data.hasPhoto).toBe(true);
+  const uploaded = await cover();
+  expect((await client().get(uploaded).expect(200)).headers['content-type']).toBe('image/webp');
+  // Menyimpan isian lain tidak menghilangkan gambarnya.
+  await agent.patch(`${ADMIN}/${id}`).send({ title: 'Judul Baru' }).expect(200);
+  expect(await cover()).toBe(uploaded);
+  await send(await png('#00c')).expect(200);
+  const replaced = await cover();
+  expect([existsSync(fileOf(uploaded)), existsSync(fileOf(replaced))]).toEqual([false, true]);
+
+  const editor = await as('editor');
+  expect((await editor.delete(`${ADMIN}/${id}/photo`)).status).toBe(403);
+  expect((await client().delete(`${ADMIN}/${id}/photo`)).status).toBe(401);
+  await agent.delete(`${ADMIN}/${id}/photo`).expect(200);
+  expect(await cover()).toBe(first);
+  expect(existsSync(fileOf(replaced))).toBe(false);
+
+  await send(await png('#0c0')).expect(200);
+  const last = await cover();
+  await agent.post(`${ADMIN}/${id}/unpublish`).expect(200);
+  await agent.delete(`${ADMIN}/${id}`).expect(204);
+  expect(existsSync(fileOf(last))).toBe(false);
+});
 
 it('file yang berulang kali mematikan worker tidak dicoba selamanya', async () => {
   const agent = await as('catalog_admin');

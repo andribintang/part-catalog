@@ -10,10 +10,12 @@ import { Card, ErrorState, FormError, PageHeader, Skeleton } from '../../../comp
 import { ApiError, api } from '../../../lib/api.ts';
 import { numberOrNull } from '../../../lib/form.ts';
 import { useTitle } from '../../../lib/use-title.ts';
+import { Cover } from '../../public/catalogs.tsx';
 import { NotFoundPage } from '../../public/pages.tsx';
 import { fieldsOf, formMessage } from '../auth-pages.tsx';
 import { useCurrentUser } from '../layout.tsx';
 import { useAdminModel } from '../motorcycles/queries.ts';
+import { PhotoCard } from '../photo-card.tsx';
 import { can } from '../session.ts';
 import { StatusBadge } from './catalogs.tsx';
 import { useAdminCatalog, useModelOptions, useRefreshCatalogs } from './queries.ts';
@@ -118,6 +120,18 @@ function CatalogForm({ catalog, canEdit, onSaved }: { catalog?: AdminCatalogDeta
   );
 }
 
+function CoverSection({ catalog, canEdit }: { catalog: AdminCatalogDetail; canEdit: boolean }) {
+  const refresh = useRefreshCatalogs();
+  return (
+    <PhotoCard title="Gambar sampul" noun="gambar" photo={catalog.hasPhoto} path={`/admin/catalogs/${catalog.id}/photo`} canEdit={canEdit} onChanged={refresh}>
+      <Cover url={catalog.coverUrl} className="w-full" />
+      <p className="mt-3 text-sm text-muted">
+        {catalog.hasPhoto ? 'Memakai gambar yang Anda unggah.' : catalog.coverUrl ? 'Memakai halaman pertama PDF, karena belum ada gambar yang diunggah.' : 'Tanpa gambar, halaman pertama PDF yang ditampilkan.'} Sebaiknya mendatar 16:9.
+      </p>
+    </PhotoCard>
+  );
+}
+
 function PublishSection({ catalog }: { catalog: AdminCatalogDetail }) {
   const user = useCurrentUser();
   const navigate = useNavigate();
@@ -165,7 +179,7 @@ export function NewCatalogPage() {
   return (
     <div className="max-w-2xl">
       <BackLink />
-      <PageHeader title="Tambah katalog" description="PDF diunggah setelah data ini disimpan." />
+      <PageHeader title="Tambah katalog" description="PDF dan gambar sampul diunggah setelah data ini disimpan." />
       <CatalogForm canEdit onSaved={(c) => void navigate(`/admin/katalog/${c.id}`, { replace: true })} />
     </div>
   );
@@ -191,8 +205,9 @@ export function CatalogEditPage() {
           <VersionSection catalog={catalog} canEdit={canEdit} />
           <CatalogForm key={catalog.id} catalog={catalog} canEdit={canEdit} onSaved={() => {}} />
         </div>
-        <div className="lg:order-2">
+        <div className="space-y-5 lg:order-2">
           <PublishSection catalog={catalog} />
+          <CoverSection catalog={catalog} canEdit={canEdit} />
         </div>
       </div>
     </>

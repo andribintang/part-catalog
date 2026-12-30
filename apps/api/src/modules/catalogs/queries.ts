@@ -16,6 +16,7 @@ import {
 import type { z } from 'zod';
 import { CatalogVersion } from '../../database/models.ts';
 import { notFound } from '../../middleware/errors.ts';
+import { photoUrls } from '../../services/images.ts';
 import { uploadMaxMb } from '../../services/settings.ts';
 import { select } from '../../services/db.ts';
 import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
@@ -30,6 +31,7 @@ interface CatalogRow {
   periodEnd: number | null;
   status: AdminCatalog['status'];
   allowDownload: number;
+  photoPath: string | null;
   publishedAt: Date | null;
   modelId: number;
   modelName: string;
@@ -45,7 +47,7 @@ interface CatalogRow {
 }
 
 const COLUMNS = `k.id, k.title, k.slug, k.period_start AS periodStart, k.period_end AS periodEnd, k.status,
-  k.allow_download AS allowDownload, k.published_at AS publishedAt,
+  k.allow_download AS allowDownload, k.photo_path AS photoPath, k.published_at AS publishedAt,
   m.id AS modelId, m.name AS modelName, m.slug AS modelSlug,
   v.id AS versionId, v.public_id AS publicId, v.version_label AS versionLabel, v.process_status AS processStatus,
   v.page_count AS pageCount, v.file_size AS fileSize, v.text_status AS textStatus,
@@ -70,13 +72,14 @@ const summary = (r: CatalogRow, filesAt: string | null): CatalogSummary => ({
   publishedAt: r.publishedAt?.toISOString() ?? null,
   pageCount: r.pageCount,
   fileSize: r.fileSize === null ? null : Number(r.fileSize),
-  coverUrl: filesAt && r.pageCount ? `${filesAt}/thumbs/1.webp` : null,
+  coverUrl: photoUrls(r.photoPath)?.small ?? (filesAt && r.pageCount ? `${filesAt}/thumbs/1.webp` : null),
   model: { id: r.modelId, name: r.modelName, slug: r.modelSlug },
   variants: (r.variants ?? []).sort((a, b) => a.name.localeCompare(b.name)),
 });
 const publicSummary = (r: CatalogRow) => summary(r, publicFile(r.publicId!));
 const adminSummary = (r: CatalogRow): AdminCatalog => ({
   ...summary(r, r.versionId ? adminFile(r.id, r.versionId) : null),
+  hasPhoto: r.photoPath !== null,
   status: r.status,
   versionLabel: r.versionLabel,
   processStatus: r.processStatus,

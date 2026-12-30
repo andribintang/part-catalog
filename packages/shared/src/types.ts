@@ -123,6 +123,7 @@ export interface CatalogSummary {
   publishedAt: string | null;
   pageCount: number | null;
   fileSize: number | null;
+  /** Gambar unggahan admin, atau halaman pertama PDF bila tidak ada. */
   coverUrl: string | null;
   model: { id: number; name: string; slug: string };
   variants: { id: number; name: string }[];
@@ -182,6 +183,8 @@ export interface CatalogVersion {
 }
 
 export type AdminCatalog = CatalogSummary & {
+  /** Sampul memakai gambar unggahan, bukan halaman pertama PDF. */
+  hasPhoto: boolean;
   status: 'draft' | 'published' | 'archived';
   versionLabel: string | null;
   processStatus: CatalogVersion['processStatus'] | null;

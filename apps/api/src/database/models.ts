@@ -211,6 +211,7 @@ export class Catalog extends Model<InferAttributes<Catalog>, InferCreationAttrib
   declare currentVersionId: CreationOptional<number | null>;
   declare status: CreationOptional<'draft' | 'published' | 'archived'>;
   declare allowDownload: boolean;
+  declare photoPath: CreationOptional<string | null>;
   declare publishedAt: CreationOptional<Date | null>;
 }
 Catalog.init(
@@ -224,6 +225,7 @@ Catalog.init(
     currentVersionId: DataTypes.INTEGER.UNSIGNED,
     status: { type: DataTypes.ENUM('draft', 'published', 'archived'), defaultValue: 'draft' },
     allowDownload: DataTypes.BOOLEAN,
+    photoPath: DataTypes.STRING(255),
     publishedAt: DataTypes.DATE(3),
   },
   { sequelize, tableName: 'catalogs' },
