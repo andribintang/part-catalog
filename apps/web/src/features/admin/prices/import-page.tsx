@@ -24,6 +24,7 @@ const FIELDS = [
   ['het', 'Harga (HET)', true],
   ['name', 'Nama part', false],
   ['category', 'Kategori', false],
+  ['status', 'Status (Aktif atau Discontinue)', false],
 ] as const;
 
 function MappingForm({ batch, onDone }: { batch: ImportBatch; onDone: () => void }) {
@@ -127,6 +128,7 @@ const CHANGES: [keyof ImportSummary, string][] = [
   ['same', 'Harga tetap'],
   ['new', 'Belum punya harga'],
   ['large', `Berubah ${LARGE_CHANGE_PERCENT}% ke atas`],
+  ['discontinued', 'Berstatus Discontinue'],
 ];
 
 function Commit({ batch, onRemap }: { batch: ImportBatch; onRemap: () => void }) {
@@ -149,7 +151,7 @@ function Commit({ batch, onRemap }: { batch: ImportBatch; onRemap: () => void })
       <h2 className="text-lg font-bold">Ringkasan</h2>
       <dl className="space-y-1.5 text-sm">
         {CHANGES.map(([key, label]) => (
-          <div key={key} className="flex justify-between gap-4"><dt className="text-muted">{label}</dt><dd className="font-medium tabular-nums">{formatNumber(s[key])}</dd></div>
+          <div key={key} className="flex justify-between gap-4"><dt className="text-muted">{label}</dt><dd className="font-medium tabular-nums">{formatNumber(s[key] ?? 0)}</dd></div>
         ))}
       </dl>
       <FormError>{commit.error?.message}</FormError>

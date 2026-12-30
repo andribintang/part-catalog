@@ -40,6 +40,7 @@ const ALIASES: Record<keyof ImportMapping, RegExp> = {
   het: /^(het|harga|price|retail)\b/i,
   name: /^(part\s*(name|desc)|nama|desc|deskripsi|keterangan|description)/i,
   category: /^(kategori|category|group|kelompok|jenis)\b/i,
+  status: /^(status|discontinued?)\b/i,
 };
 
 const clean = (cell: Cell | undefined) => String(cell ?? '').replace(/[_.\s]+/g, ' ').trim();
@@ -50,7 +51,7 @@ function guess(columns: string[]): ImportMapping | null {
     return at < 0 ? null : at;
   };
   const [partNumber, het] = [find('partNumber'), find('het')];
-  return partNumber === null || het === null ? null : { partNumber, het, name: find('name'), category: find('category') };
+  return partNumber === null || het === null ? null : { partNumber, het, name: find('name'), category: find('category'), status: find('status') };
 }
 
 /** Mencari baris judul di bagian atas file; sering ada kop surat sebelum tabelnya. */
@@ -82,6 +83,15 @@ export function parseHet(cell: Cell): number | string {
   if (!Number.isInteger(value)) return `Harga "${cell}" berupa pecahan. Periksa pemisah ribuan di file`;
   if (value > HET_MAX) return 'Harga terlalu besar';
   return value;
+}
+
+/** true: tidak diproduksi lagi, false: masih, null: tidak disebutkan. Teks berarti nilainya tidak dikenal. */
+export function parseStatus(cell: Cell): boolean | null | string {
+  if (cell === null) return null;
+  const text = String(cell).trim();
+  if (/^(dis[ck]ontinue?d?|disc|tidak aktif|non[\s-]?aktif|inactive|stop produksi)$/i.test(text)) return true;
+  if (/^(aktif|active|continued?|tersedia)$/i.test(text)) return false;
+  return `Status "${text.slice(0, 40)}" tidak dikenali dan diabaikan`;
 }
 
 export function parsePartNumber(cell: Cell): { norm: string; warning?: string } | { error: string } {

@@ -12,7 +12,7 @@ import { ApiError, api } from '../../../lib/api.ts';
 import { formatDate, formatDateTime, formatDiff, formatPercent, formatRupiah } from '../../../lib/format.ts';
 import { useTitle } from '../../../lib/use-title.ts';
 import { NotFoundPage } from '../../public/pages.tsx';
-import { partUrl } from '../../public/parts.tsx';
+import { DiscontinuedBadge, partUrl } from '../../public/parts.tsx';
 import { fieldsOf, formMessage } from '../auth-pages.tsx';
 import { useModelOptions } from '../catalogs/queries.ts';
 import { useCurrentUser } from '../layout.tsx';
@@ -194,7 +194,7 @@ export function PartEditPage() {
       <BackLink />
       <PageHeader
         title={part.name}
-        description={<span className="font-mono">{part.partNumber}</span>}
+        description={<span className="flex flex-wrap items-center gap-2 font-mono">{part.partNumber} {part.isDiscontinued && <DiscontinuedBadge />}</span>}
         action={part.isActive && <Link to={partUrl(part.partNumber)} className={buttonClass('secondary')}><ExternalLink className="size-4" aria-hidden /> Lihat halaman publik</Link>}
       />
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_18rem]">

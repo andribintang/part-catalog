@@ -70,3 +70,51 @@ test('harga dari file Excel sampai publik, lalu bulan berikutnya', async ({ page
   await page.getByRole('link', { name: new RegExp(p(1)) }).click();
   await expect(page.getByText(/Publikasi, Harga \d+ kedua/)).toBeVisible();
 });
+
+test('istilah Indonesia dan label Discontinue', async ({ page }, info) => {
+  test.setTimeout(60_000);
+  const code = `${info.project.name === 'mobile' ? 'M' : 'D'}${info.repeatEachIndex}`;
+  const number = `UJI-S${code}-A01`;
+  const term = `klimis${code.toLowerCase()}`;
+  await page.goto('/admin/harga');
+  await page.getByLabel('Email').fill(ADMIN.email);
+  await page.getByLabel('Kata sandi').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Masuk' }).click();
+  await expect(page.getByRole('heading', { name: 'Daftar harga', level: 1 })).toBeVisible();
+
+  const year = (info.project.name === 'mobile' ? 2012 : 2002) + info.repeatEachIndex;
+  await createList(page, `${year}-05`, `Harga ${year} status`);
+  await page.getByLabel('Pilih file harga').setInputFiles({
+    name: 'harga.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: makeXlsx([['Part Number', 'Part Name', 'HET', 'Status Aktif'], [number, `ZWEIG${code} CONTOH`, 7000, 'Discontinue']]),
+  });
+  await page.getByRole('button', { name: /Masukkan 1 harga ke draft/ }).click({ timeout: 15_000 });
+  await page.getByRole('button', { name: /^Part baru 1/ }).waitFor({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Publikasikan harga' }).click();
+  await page.getByRole('button', { name: 'Batalkan publikasi' }).waitFor();
+
+  await page.goto('/admin/part/istilah');
+  await page.getByRole('button', { name: 'Tambah istilah' }).click();
+  await page.getByLabel('Istilah yang diketik pelanggan').fill(term);
+  await page.getByRole('button', { name: 'Simpan istilah' }).click();
+  await expect(page.getByText('Isi minimal satu padanan')).toBeVisible();
+  await page.getByLabel('Padanan di nama part').fill(`ZWEIG${code}`);
+  await page.getByRole('button', { name: 'Simpan istilah' }).click();
+  await page.getByLabel('Cari istilah').fill(term);
+  await page.getByRole('link', { name: `Coba cari ${term}` }).click();
+  await expect(page.getByText(`"${term}" dicari juga sebagai zweig${code.toLowerCase()}.`)).toBeVisible();
+  const row = page.getByRole('link', { name: new RegExp(number) });
+  await expect(row).toContainText('Discontinue');
+  await row.click();
+  await expect(page.getByText('part ini tidak diproduksi lagi')).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  await page.goto('/admin/part/istilah');
+  await page.getByLabel('Cari istilah').fill(term);
+  await page.getByRole('button', { name: `Ubah ${term}` }).click();
+  await page.getByRole('button', { name: 'Hapus istilah' }).click();
+  await page.getByRole('button', { name: 'Ya, hapus istilah' }).click();
+  await expect(page.getByText('Istilah tidak ditemukan')).toBeVisible();
+});

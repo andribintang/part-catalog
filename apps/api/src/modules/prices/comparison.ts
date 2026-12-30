@@ -82,7 +82,7 @@ type RawRow = Omit<ComparisonRow, 'diffPercent'> & { diffPercent: string | null 
 
 export async function comparePrices(list: PriceList, query: z.infer<typeof comparisonQuerySchema>) {
   const before = await ensureBaseline(list);
-  const filter = partFilter(query.q);
+  const filter = await partFilter(query.q);
   const values = { id: list.id, large: LARGE_CHANGE_PERCENT, before, ...filter.values, ...offsetOf(query) };
   if (query.kind === 'missing') {
     if (list.scope !== 'full' || !before.length) return { data: [], meta: pageMeta(query, 0) };

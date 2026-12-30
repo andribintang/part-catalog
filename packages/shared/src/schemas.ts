@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isPartNumber, normalizePartNumber } from './part-number.ts';
 import { ROLE_CODES } from './permissions.ts';
+import { wordsOf } from './search-words.ts';
 
 const email = z
   .string()
@@ -143,6 +144,21 @@ export const publicCatalogQuerySchema = pageQuerySchema;
 export const searchQuerySchema = pageQuerySchema.extend({ q: z.string().trim().min(2, 'Ketik minimal 2 karakter').max(100) });
 export const pageSearchSchema = z.object({ q: z.string().trim().min(2, 'Ketik minimal 2 karakter').max(100) });
 
+export const searchSynonymSchema = z.object({
+  term: z
+    .string('Istilah wajib diisi')
+    .max(60, 'Maksimal 60 karakter')
+    .transform((v) => wordsOf(v).join(' '))
+    .refine((v) => v.length >= 2, 'Istilah minimal 2 huruf')
+    .refine((v) => v.split(' ').length <= 4, 'Maksimal 4 kata'),
+  matches: z
+    .string('Padanan wajib diisi')
+    .max(400, 'Maksimal 400 karakter')
+    .transform((v) => [...new Set(v.split(',').map((m) => wordsOf(m).join(' ')).filter(Boolean))])
+    .refine((v) => v.length > 0, 'Isi minimal satu padanan')
+    .refine((v) => v.length <= 10, 'Maksimal 10 padanan'),
+});
+
 const partNumber = z
   .string('Part Number wajib diisi')
   .trim()
@@ -166,7 +182,7 @@ export const compatibilitySchema = z.object({ variantIds: z.array(z.int().positi
 export const adminPartQuerySchema = pageQuerySchema.extend({
   q: z.string().trim().max(100).default(''),
   category: z.coerce.number().int().positive().optional(),
-  status: z.enum(['active', 'inactive', 'no-price']).optional(),
+  status: z.enum(['active', 'inactive', 'no-price', 'discontinued']).optional(),
 });
 
 const period = z.string('Periode wajib diisi').regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Pilih bulan dan tahun');
@@ -205,6 +221,7 @@ export const importMappingSchema = z.object({
   het: column,
   name: column.nullable().default(null),
   category: column.nullable().default(null),
+  status: column.nullable().default(null),
 });
 export const importRowsQuerySchema = pageQuerySchema.extend({ status: z.enum(['valid', 'warning', 'error', 'skipped']).optional() });
 export const importCommitSchema = z.object({ skipErrors: z.boolean().default(false), replace: z.boolean().default(false) });

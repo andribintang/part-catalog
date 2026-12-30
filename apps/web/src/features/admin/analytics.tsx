@@ -38,7 +38,7 @@ export function VisitsSummary() {
   );
 }
 
-function Ranking({ title, note, rows }: { title: string; note?: string; rows: { key: string | number; label: ReactNode; total: number }[] }) {
+function Ranking({ title, note, rows }: { title: string; note?: ReactNode; rows: { key: string | number; label: ReactNode; total: number }[] }) {
   return (
     <Card className="p-5">
       <h2 className="font-semibold">{title}</h2>
@@ -141,7 +141,7 @@ export function AnalyticsPage() {
           />
           <div className="grid gap-4 md:grid-cols-2">
             <Ranking title="Paling sering dicari" note="Kata pencarian disimpan paling lama 180 hari." rows={searchRows(data.topSearches)} />
-            <Ranking title="Dicari tetapi tidak ditemukan" note="Petunjuk katalog atau part yang perlu ditambahkan." rows={searchRows(data.missedSearches)} />
+            <Ranking title="Dicari tetapi tidak ditemukan" note={<>Tambahkan part atau katalognya, atau daftarkan katanya di <Link to="/admin/part/istilah" className="font-medium text-ink underline">Istilah pencarian</Link>.</>} rows={searchRows(data.missedSearches)} />
           </div>
         </div>
       )}

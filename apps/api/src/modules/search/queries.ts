@@ -1,11 +1,12 @@
-import { type SearchResult, normalizePartNumber, type searchQuerySchema } from '@pkh/shared';
+import { type SearchResult, normalizePartNumber, type searchQuerySchema, wordsOf } from '@pkh/shared';
 import type { z } from 'zod';
 import { select } from '../../services/db.ts';
-import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
+import { offsetOf, pageMeta } from '../../services/pagination.ts';
 import { findPublicCatalogs } from '../catalogs/queries.ts';
 import { findPublicModels } from '../motorcycles/queries.ts';
 import { PART_COLUMNS, PART_FROM, type PartRow, catalogPagesOfParts, modelsOfParts, presentPart } from '../parts/queries.ts';
-import { correctWords, wordsOf } from './words.ts';
+import { type Unit, loadSynonyms, startPattern, toUnits, unitConditions } from './synonyms.ts';
+import { correctWords } from './words.ts';
 
 const MAX_WORDS = 8;
 const TOP = 6;
@@ -55,17 +56,14 @@ const PARTS_OF_MODELS = `p.id IN (SELECT u.id FROM (
  * Tiap kata harus cocok dengan nama, kategori, atau nomor part. Kata yang menunjuk model
  * ("kampas vario 125") boleh juga dipenuhi oleh part yang dipakai model itu.
  */
-function partCondition(tokens: string[], models: ReturnType<typeof matchModels>) {
-  const values: Record<string, unknown> = { models: models.ids };
-  const word = (token: string, i: number) => {
-    values[`word${i}`] = likePattern(token);
-    return `(p.name LIKE :word${i} OR c.name LIKE :word${i}${/^[a-z0-9]{3,}$/.test(token) && /\d/.test(token) ? ` OR p.part_number_norm LIKE UPPER(:word${i})` : ''})`;
-  };
-  const conditions = tokens.map(word);
-  const rest = conditions.filter((_, i) => !models.covered[i]);
-  const ofModel = conditions.filter((_, i) => models.covered[i]);
+function partCondition(units: Unit[], models: ReturnType<typeof matchModels>) {
+  const { conditions, values } = unitConditions(units, true);
+  let at = 0;
+  const covered = units.map((u) => u.words.map(() => models.covered[at++] ?? false).every(Boolean));
+  const rest = conditions.filter((_, i) => !covered[i]);
+  const ofModel = conditions.filter((_, i) => covered[i]);
   if (ofModel.length) rest.push(`((${ofModel.join(' AND ')}) OR ${PARTS_OF_MODELS})`);
-  return { sql: rest.join(' AND ') || 'FALSE', values };
+  return { sql: rest.join(' AND ') || 'FALSE', values: { ...values, models: models.ids } };
 }
 
 async function findParts(query: z.infer<typeof searchQuerySchema>, condition: string, values: Record<string, unknown>, order: string) {
@@ -79,7 +77,8 @@ async function findParts(query: z.infer<typeof searchQuerySchema>, condition: st
 
 export async function search(query: z.infer<typeof searchQuerySchema>): Promise<SearchResult> {
   let tokens = wordsOf(query.q).slice(0, MAX_WORDS);
-  const names = await loadModels();
+  const [names, synonyms] = await Promise.all([loadModels(), loadSynonyms()]);
+  let units: Unit[] = [];
   let models = matchModels(names, tokens);
   let corrected: string | null = null;
   let parts = { rows: [] as PartRow[], total: 0 };
@@ -95,13 +94,14 @@ export async function search(query: z.infer<typeof searchQuerySchema>): Promise<
   }
 
   const byWords = () => {
-    const { sql, values } = partCondition(tokens, models);
-    return findParts(query, sql, { ...values, start: `${likePattern(tokens[0] ?? '').slice(1)}` }, 'p.name LIKE :start DESC, p.name, p.id');
+    units = toUnits(tokens, synonyms);
+    const { sql, values } = partCondition(units, models);
+    return findParts(query, sql, { ...values, start: startPattern(units[0]!) }, 'REGEXP_LIKE(p.name, :start) DESC, p.is_discontinued, p.name, p.id');
   };
   if (!parts.total && tokens.length) {
     parts = await byWords();
     if (!parts.total && !models.all) {
-      const better = await correctWords(tokens, names.flatMap((m) => m.words));
+      const better = await correctWords(tokens, [...names.flatMap((m) => m.words), ...[...synonyms.keys()].flatMap((term) => term.split(' '))]);
       if (better) {
         const before = { tokens, models };
         tokens = better;
@@ -126,5 +126,6 @@ export async function search(query: z.infer<typeof searchQuerySchema>): Promise<
     models: foundModels,
     catalogs,
     corrected,
+    synonyms: parts.total ? units.flatMap(({ words, matches }) => (matches ? [{ term: words.join(' '), matches }] : [])) : [],
   };
 }

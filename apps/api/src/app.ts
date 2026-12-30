@@ -24,7 +24,7 @@ import { partAdminRoutes, partPublicRoutes } from './modules/parts/routes.ts';
 import { priceAdminRoutes, pricePublicRoutes } from './modules/prices/routes.ts';
 import { publicRoutes } from './modules/public/routes.ts';
 import { pushRoutes } from './modules/push/routes.ts';
-import { searchRoutes } from './modules/search/routes.ts';
+import { searchAdminRoutes, searchRoutes } from './modules/search/routes.ts';
 import { pageRoute, seoRoutes } from './modules/seo/routes.ts';
 import { settingsRoutes } from './modules/settings/routes.ts';
 import { userRoutes } from './modules/users/routes.ts';
@@ -78,6 +78,7 @@ export function createApp() {
     .use('/activity-logs', activityRoutes)
     .use('/catalogs', catalogAdminRoutes)
     .use(partAdminRoutes)
+    .use(searchAdminRoutes)
     .use(priceAdminRoutes)
     .use(motorcycleAdminRoutes)
     .use(settingsRoutes);

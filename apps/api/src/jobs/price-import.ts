@@ -6,7 +6,7 @@ import { env } from '../config/env.ts';
 import { sequelize } from '../database/connection.ts';
 import { PartCategory, PriceImport, PriceList } from '../database/models.ts';
 import { markChanged } from '../modules/prices/comparison.ts';
-import { type Cell, FileProblem, detectColumns, parseHet, parsePartNumber, readTable } from '../modules/prices/parse.ts';
+import { type Cell, FileProblem, detectColumns, parseHet, parsePartNumber, parseStatus, readTable } from '../modules/prices/parse.ts';
 import { execute, select } from '../services/db.ts';
 import { uniqueSlug } from '../services/slug.ts';
 import { rematchAllCatalogs } from './queue.ts';
@@ -16,10 +16,11 @@ const CHUNK = 1000;
 
 interface Row {
   rowNo: number;
-  raw: { partNumber: Cell; name: Cell; het: Cell; category: Cell };
+  raw: { partNumber: Cell; name: Cell; het: Cell; category: Cell; status: Cell };
   norm: string | null;
   name: string | null;
   het: number | null;
+  discontinued: boolean | null;
   status: 'valid' | 'warning' | 'error' | 'skipped';
   message: string | null;
 }
@@ -27,11 +28,11 @@ type Known = Map<string, string>;
 
 function checkRow(cells: Cell[], rowNo: number, m: ImportMapping, known: Known): Row | null {
   const at = (index: number | null) => (index === null ? null : (cells[index] ?? null));
-  const raw = { partNumber: at(m.partNumber), name: at(m.name), het: at(m.het), category: at(m.category) };
+  const raw = { partNumber: at(m.partNumber), name: at(m.name), het: at(m.het), category: at(m.category), status: at(m.status) };
   if (raw.partNumber === null && raw.het === null) {
     // Baris kosong diabaikan; judul kelompok dicatat supaya jumlah barisnya bisa dicocokkan.
     if (raw.name === null) return null;
-    return { rowNo, raw, norm: null, name: null, het: null, status: 'skipped', message: 'Tanpa Part Number dan harga, dianggap judul' };
+    return { rowNo, raw, norm: null, name: null, het: null, discontinued: null, status: 'skipped', message: 'Tanpa Part Number dan harga, dianggap judul' };
   }
   const number = parsePartNumber(raw.partNumber);
   const price = parseHet(raw.het);
@@ -48,6 +49,8 @@ function checkRow(cells: Cell[], rowNo: number, m: ImportMapping, known: Known):
     }
   }
   if (typeof price === 'string') problems.push(price);
+  const discontinued = parseStatus(raw.status);
+  if (typeof discontinued === 'string') warnings.push(discontinued);
   const name = (raw.name === null ? null : String(raw.name).replace(/\s+/g, ' ').slice(0, 190)) ?? (norm && known.get(norm)) ?? null;
   if (norm && !name) problems.push('Part baru harus memiliki nama');
   return {
@@ -56,6 +59,7 @@ function checkRow(cells: Cell[], rowNo: number, m: ImportMapping, known: Known):
     norm,
     name,
     het: typeof price === 'number' ? price : null,
+    discontinued: typeof discontinued === 'string' ? null : discontinued,
     status: problems.length ? 'error' : warnings.length ? 'warning' : 'valid',
     message: [...problems, ...warnings].join('. ') || null,
   };
@@ -75,6 +79,8 @@ function markDuplicates(rows: Row[]) {
     if (group.length < 2) continue;
     const [first, ...rest] = group as [Row, ...Row[]];
     if (rest.every((r) => r.het === first.het)) {
+      // Masih aktif di salah satu baris berarti part itu masih tersedia.
+      if (rest.some((r) => r.discontinued === false)) first.discontinued = false;
       for (const r of rest) Object.assign(r, { status: 'skipped', message: `Sama dengan baris ${first.rowNo}` });
     } else {
       const list = group.map((r) => r.rowNo).join(', ');
@@ -88,7 +94,8 @@ export async function summarize(batchId: number, transaction?: Transaction): Pro
     `SELECT SUM(r.status = 'valid') AS valid, SUM(r.status = 'warning') AS warning, SUM(r.status = 'error') AS error, SUM(r.status = 'skipped') AS skipped,
        SUM(ok AND r.het > p.current_het) AS up, SUM(ok AND r.het < p.current_het) AS down, SUM(ok AND r.het = p.current_het) AS same,
        SUM(ok AND p.current_het IS NULL) AS \`new\`,
-       SUM(ok AND ABS(CAST(r.het AS SIGNED) - CAST(p.current_het AS SIGNED)) * 100 >= p.current_het * :large) AS large
+       SUM(ok AND ABS(CAST(r.het AS SIGNED) - CAST(p.current_het AS SIGNED)) * 100 >= p.current_het * :large) AS large,
+       SUM(ok AND r.discontinued) AS discontinued
      FROM (SELECT *, status IN ('valid', 'warning') AS ok FROM import_rows WHERE batch_id = :batchId) r
      LEFT JOIN spare_parts p ON p.part_number_norm = r.part_number_norm`,
     { batchId, large: LARGE_CHANGE_PERCENT },
@@ -97,9 +104,11 @@ export async function summarize(batchId: number, transaction?: Transaction): Pro
   return Object.fromEntries(Object.entries(row!).map(([k, v]) => [k, Number(v ?? 0)])) as unknown as ImportSummary;
 }
 
-async function previousMapping(columns: string[]) {
+/** Pilihan kolom dari impor terakhir dengan judul kolom yang sama. Pilihan lama belum mengenal kolom status. */
+async function previousMapping({ columns, mapping }: ReturnType<typeof detectColumns>): Promise<ImportMapping | null> {
   const recent = await PriceImport.findAll({ where: { status: 'committed' }, order: [['id', 'DESC']], limit: 10 });
-  return recent.find((b) => JSON.stringify(b.mappingJson?.columns) === JSON.stringify(columns))?.mappingJson?.mapping ?? null;
+  const chosen = recent.find((b) => JSON.stringify(b.mappingJson?.columns) === JSON.stringify(columns))?.mappingJson?.mapping;
+  return chosen ? { ...chosen, status: chosen.status === undefined ? (mapping?.status ?? null) : chosen.status } : null;
 }
 
 async function run(batchId: number, work: (batch: PriceImport) => Promise<void>, onError: 'failed' | 'ready') {
@@ -123,7 +132,7 @@ export const validateImport = ({ batchId }: { batchId: number }) =>
       let info = batch.mappingJson;
       if (!info) {
         const detected = detectColumns(table);
-        info = { ...detected, mapping: (await previousMapping(detected.columns)) ?? detected.mapping };
+        info = { ...detected, mapping: (await previousMapping(detected)) ?? detected.mapping };
       }
       const mapping = info.mapping;
       if (!mapping) {
@@ -141,9 +150,9 @@ export const validateImport = ({ batchId }: { batchId: number }) =>
         for (let i = 0; i < rows.length; i += CHUNK) {
           const values = rows
             .slice(i, i + CHUNK)
-            .map((r) => [batchId, r.rowNo, JSON.stringify(r.raw), r.norm, r.name, r.het, r.status, r.message?.slice(0, 500) ?? null]);
+            .map((r) => [batchId, r.rowNo, JSON.stringify(r.raw), r.norm, r.name, r.het, r.discontinued, r.status, r.message?.slice(0, 500) ?? null]);
           await execute(
-            'INSERT INTO import_rows (batch_id, row_no, raw_json, part_number_norm, name, het, status, message) VALUES :values',
+            'INSERT INTO import_rows (batch_id, row_no, raw_json, part_number_norm, name, het, discontinued, status, message) VALUES :values',
             { values },
             transaction,
           );
@@ -184,10 +193,10 @@ export const commitImport = ({ batchId, replace }: { batchId: number; replace: b
         );
         if (replace) await execute('DELETE FROM price_list_items WHERE price_list_id = :id', { id: list.id }, transaction);
         await execute(
-          `INSERT INTO price_list_items (price_list_id, spare_part_id, het, name_snapshot)
-           SELECT :id, p.id, r.het, r.name FROM import_rows r JOIN spare_parts p ON p.part_number_norm = r.part_number_norm
+          `INSERT INTO price_list_items (price_list_id, spare_part_id, het, discontinued, name_snapshot)
+           SELECT :id, p.id, r.het, r.discontinued, r.name FROM import_rows r JOIN spare_parts p ON p.part_number_norm = r.part_number_norm
            WHERE r.batch_id = :batchId AND r.status IN ('valid', 'warning')
-           ON DUPLICATE KEY UPDATE het = r.het, name_snapshot = r.name`,
+           ON DUPLICATE KEY UPDATE het = r.het, discontinued = COALESCE(r.discontinued, price_list_items.discontinued), name_snapshot = r.name`,
           { id: list.id, batchId },
           transaction,
         );

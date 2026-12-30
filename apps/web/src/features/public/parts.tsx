@@ -7,7 +7,7 @@ import { SaveButton } from '../../components/save-button.tsx';
 import { buttonClass } from '../../components/ui/button.tsx';
 import { SelectField, TextField } from '../../components/ui/field.tsx';
 import { Pagination } from '../../components/ui/pagination.tsx';
-import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
+import { Badge, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui/surface.tsx';
 import { ApiError } from '../../lib/api.ts';
 import { formatDate, formatPeriod, formatRupiah } from '../../lib/format.ts';
 import type { LibraryItem } from '../../lib/library.ts';
@@ -19,11 +19,15 @@ import { usePart, usePartCategories, usePriceInfo, usePrices } from './queries.t
 
 export const partUrl = (partNumber: string) => `/part/${normalizePartNumber(partNumber)}`;
 
+export const DiscontinuedBadge = () => <Badge tone="warning"><span className="font-sans tracking-normal">Discontinue</span></Badge>;
+
 export const PartRow = ({ part, note }: { part: PartSummary; note?: string | undefined }) => (
   <Link to={partUrl(part.partNumber)} className="group flex items-center gap-4 px-4 py-3 hover:bg-canvas md:px-5">
     {part.photo && <PartPhoto photo={part.photo} name={part.name} className="size-14 rounded-lg" />}
     <span className="min-w-0 flex-1">
-      <span className="block font-mono text-sm font-semibold tracking-tight">{part.partNumber}</span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-sm font-semibold tracking-tight">
+        {part.partNumber} {part.isDiscontinued && <DiscontinuedBadge />}
+      </span>
       <span className="mt-0.5 block break-words">{part.name}</span>
       {(note || part.category) && <span className="mt-0.5 line-clamp-1 text-sm text-muted">{note || part.category!.name}</span>}
     </span>
@@ -146,6 +150,15 @@ export function PartPage() {
           </div>
         </div>
       </div>
+
+      {p.isDiscontinued && (
+        <div className="flex items-start gap-3 rounded-2xl bg-amber-50 p-4 text-amber-950">
+          <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <p>
+            <strong className="font-semibold">Discontinue.</strong> Menurut daftar harga, part ini tidak diproduksi lagi. Tanyakan sisa stoknya ke dealer sebelum memesan.
+          </p>
+        </div>
+      )}
 
       {p.supersededBy && (
         <Link to={partUrl(p.supersededBy.partNumber)} className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 text-amber-950 hover:bg-amber-100">
