@@ -4,7 +4,7 @@ import { logger } from './config/logger.ts';
 import { sequelize } from './database/connection.ts';
 import { backupDate, scheduleBackup } from './jobs/backup.ts';
 import { handlers } from './jobs/handlers.ts';
-import { processNextJob, requeueInterrupted } from './jobs/queue.ts';
+import { enqueueMissingSpots, processNextJob, requeueInterrupted } from './jobs/queue.ts';
 import { pruneSearchLogs } from './modules/analytics/routes.ts';
 import { refreshPrices } from './modules/prices/current-prices.ts';
 import { todayWib } from './services/wib.ts';
@@ -17,6 +17,7 @@ let running = true;
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => (running = false));
 
 await requeueInterrupted();
+await enqueueMissingSpots();
 logger.info('Worker siap');
 let pricesDate = '';
 let lastBackupDate = '';

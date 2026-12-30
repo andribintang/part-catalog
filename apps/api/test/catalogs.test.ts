@@ -3,13 +3,13 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AdminCatalogDetail, RoleCode } from '@pkh/shared';
+import type { AdminCatalogDetail, CatalogSpots, PageParts, RoleCode } from '@pkh/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { env } from '../src/config/env.ts';
 import { sequelize } from '../src/database/connection.ts';
 import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, MotorcycleVariant, SparePart } from '../src/database/models.ts';
 import { handlers } from '../src/jobs/handlers.ts';
-import { processNextJob, requeueInterrupted } from '../src/jobs/queue.ts';
+import { enqueueMissingSpots, processNextJob, requeueInterrupted } from '../src/jobs/queue.ts';
 import { isOcrAvailable } from '../src/services/run-tool.ts';
 import { client, loginAs, makeUser, resetUsers } from './helpers.ts';
 import { makePdf } from './pdf.ts';
@@ -136,6 +136,58 @@ describe('alur katalog', () => {
       await agent.patch(url).send({ partsFromPage: 1 }).expect(200);
       await runJobs();
       expect((await detail(agent, id)).versions[0]).toMatchObject({ partsFromPage: 1, partCount: 2 });
+    } finally {
+      await SparePart.destroy({ where: { partNumberNorm: numbers } });
+    }
+  });
+
+  it('angka di gambar dan baris daftarnya dikenali, termasuk daftar yang bersambung', async () => {
+    const agent = await as('catalog_admin');
+    const numbers = ['99999UJIB01', '99999UJIB12'];
+    await SparePart.bulkCreate(numbers.map((n) => ({ partNumber: n, partNumberNorm: n, name: 'CONTOH', categoryId: null, supersededById: null, isActive: true })));
+    try {
+      const { id } = await add(agent);
+      const pages = [
+        // 77 tidak ada di daftar, jadi bukan penunjuk part.
+        { title: 'F-7 PENUTUP', marks: [[1, 100, 600], [12, 300, 650], [12, 400, 550], [77, 200, 450]], rows: [['1', '99999-UJI-B01', 'PENUTUP']] },
+        { title: 'F-7 PENUTUP', marks: [], rows: [['', '99999-UJI-B11', 'PILIHAN LAIN'], ['12', '99999-UJI-B12', 'BAUT'], ['2', '99999-UJI-B02', 'CONTOH']] },
+        { title: 'F-8 CONTOH', marks: [[2, 100, 600]], rows: [['2', '99999-UJI-B02', 'CONTOH']] },
+      ] satisfies Parameters<typeof makePdf>[0];
+      await upload(agent, id, makePdf(pages)).expect(201);
+      await runJobs();
+      const version = (await detail(agent, id)).versions[0]!;
+      expect(version).toMatchObject({ refsTotal: 4, refsFound: 3 });
+
+      const adminUrl = `${ADMIN}/${id}/versions/${version.id}/spots`;
+      const spots: CatalogSpots = (await agent.get(adminUrl).expect(200)).body.data;
+      expect((await client().get(adminUrl)).status).toBe(401);
+      expect((await client().get('/api/v1/catalogs/katalog-uji/spots')).status).toBe(404);
+      expect(spots[1]!.group).toBe('F-7');
+      expect(spots[1]!.marks.map(([ref]) => ref).sort()).toEqual([1, 12, 12]);
+      const [, x, y, w, h] = spots[1]!.marks.find(([ref]) => ref === 1)!;
+      expect(Math.abs((x + w / 2) * 595 - 101.8)).toBeLessThan(1.5);
+      expect(Math.abs((1 - y - h / 2) * 842 - 602.2)).toBeLessThan(1.5);
+      // Baris tanpa angka di awal halaman sambungan melanjutkan angka sebelumnya.
+      expect(spots[2]!.rows.map(([ref, number]) => [ref, number])).toEqual([[1, '99999-UJI-B11'], [12, '99999-UJI-B12'], [2, '99999-UJI-B02']]);
+
+      await agent.post(`${ADMIN}/${id}/publish`).expect(200);
+      const doc = (await client().get('/api/v1/catalogs/katalog-uji')).body.data.document;
+      expect((await client().get(`/api/v1${doc.spotsPath}`).expect(200)).body.data).toEqual(spots);
+      const parts = async (page: number): Promise<PageParts> => (await client().get(`/api/v1/catalogs/katalog-uji/pages/${page}/parts`).expect(200)).body.data;
+      for (const page of [1, 2]) {
+        const list = await parts(page);
+        expect([list.page, list.pages, list.parts.map((p) => p.partNumber)]).toEqual([page, [1, 2], numbers]);
+      }
+      expect(await parts(3)).toEqual({ page: 3, pages: [], parts: [] });
+
+      // Katalog dari sebelum fitur ini diperiksa sekali saat worker menyala.
+      await sequelize.query('UPDATE catalog_pages SET spots = NULL');
+      await CatalogVersion.update({ refsTotal: null, refsFound: null }, { where: { id: version.id } });
+      await enqueueMissingSpots();
+      await enqueueMissingSpots();
+      expect(await processNextJob(handlers)).toBe(true);
+      expect(await processNextJob(handlers)).toBe(false);
+      expect((await agent.get(adminUrl)).body.data).toEqual(spots);
     } finally {
       await SparePart.destroy({ where: { partNumberNorm: numbers } });
     }

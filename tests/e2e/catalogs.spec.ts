@@ -5,7 +5,9 @@ import { ADMIN, E2E_PASSWORD } from './accounts.ts';
 
 // Judul, teks, dan nomor di sini rekaan khusus tes.
 const PAGES = Array.from({ length: 30 }, (_, i) =>
-  i === 19 ? 'Tabel komponen rekaan\nUJI-000-A20 KAMPAS CONTOH' : `Halaman contoh rekaan nomor ${i + 1}`,
+  i === 24
+    ? { title: 'F-7 CONTOH', marks: [[1, 100, 600], [12, 300, 650], [1, 400, 560]] as [number, number, number][], rows: [['1', '99999-UJI-E01', 'PENUTUP CONTOH'], ['12', '99999-UJI-E12', 'TANPA HARGA']] as [string, string, string][] }
+    : i === 19 ? 'Tabel komponen rekaan\nUJI-000-A20 KAMPAS CONTOH' : `Halaman contoh rekaan nomor ${i + 1}`,
 );
 
 /** Memastikan kanvas benar-benar berisi gambar, bukan hanya ada. */
@@ -47,8 +49,10 @@ test('katalog dari unggah PDF sampai dibaca dan dibagikan', async ({ page, isMob
   await expect(page.getByRole('heading', { name: model, level: 1 })).toBeVisible();
 
   // Proyek tes lain mungkin sudah mendaftarkannya.
-  const part = await page.request.post('/api/v1/admin/parts', { headers: { Origin: new URL(page.url()).origin }, data: { partNumber: 'UJI-000-A20', name: 'KAMPAS CONTOH' } });
-  expect([201, 409, 422]).toContain(part.status());
+  for (const data of [{ partNumber: 'UJI-000-A20', name: 'KAMPAS CONTOH' }, { partNumber: '99999-UJI-E01', name: 'PENUTUP CONTOH' }]) {
+    const part = await page.request.post('/api/v1/admin/parts', { headers: { Origin: new URL(page.url()).origin }, data });
+    expect([201, 409, 422]).toContain(part.status());
+  }
 
   await page.goto('/admin/katalog');
   await page.getByRole('link', { name: 'Tambah katalog' }).click();
@@ -115,6 +119,34 @@ test('katalog dari unggah PDF sampai dibaca dan dibagikan', async ({ page, isMob
   await number.fill('5');
   await number.press('Enter');
   await expect(panel.getByText(/Tidak ada part/)).toBeVisible();
+
+  // Angka di gambar dan baris daftar menyorot part beserta harganya, dan sebaliknya
+  await panel.getByRole('button', { name: 'Tutup part & harga' }).click();
+  await number.fill('25');
+  await number.press('Enter');
+  const sheet = page.locator('.page[data-page-number="25"]');
+  await expect(sheet.locator('.mark')).toHaveCount(3);
+  const tap = async (x: number, y: number) => {
+    await sheet.evaluate((e, top) => e.parentElement!.parentElement!.scrollBy(0, e.getBoundingClientRect().top + top * e.clientHeight - 200), 1 - y / 842);
+    const box = (await sheet.boundingBox())!;
+    const at = [box.x + (x / 595) * box.width, box.y + (1 - y / 842) * box.height] as const;
+    await (isMobile ? page.touchscreen.tap(...at) : page.mouse.click(...at));
+  };
+  const chosen = panel.locator('[data-selected]');
+  await tap(102, 602);
+  await expect(chosen).toContainText('99999-UJI-E01');
+  await expect(sheet.locator('.mark[data-selected]')).toHaveCount(2);
+  await expect(sheet.locator('.row')).toHaveCount(1);
+  await tap(304, 652);
+  await expect(chosen).toHaveText('Nomor 12: 99999UJIE12 belum ada di daftar harga.');
+  await panel.getByRole('button', { name: 'Tunjukkan nomor 1 di gambar' }).click();
+  await expect(sheet.locator('.mark[data-selected]')).toHaveCount(2);
+  await expect(chosen).toContainText('99999-UJI-E01');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await panel.getByRole('button', { name: 'Tutup part & harga' }).click();
+  await expect(sheet.locator('[data-selected]')).toHaveCount(0);
+  await tap(120, 356);
+  await expect(chosen).toContainText('99999UJIE12');
   await number.fill('20');
   await number.press('Enter');
   await panel.getByRole('button', { name: 'Tutup part & harga' }).click();

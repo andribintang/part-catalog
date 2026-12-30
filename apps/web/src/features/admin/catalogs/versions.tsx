@@ -129,6 +129,11 @@ function VersionRow({ catalog, version: v, canEdit }: { catalog: AdminCatalogDet
         {ready && v.textStatus !== 'none' && (
           <p className="mt-0.5 text-sm text-muted">Part dicocokkan mulai halaman {formatNumber(v.partsFromPage)}</p>
         )}
+        {ready && v.textStatus !== 'none' && v.refsTotal !== 0 && (
+          <p className="mt-0.5 text-sm text-muted">
+            {v.refsTotal === null ? 'Angka di gambar sedang dikenali' : `${formatNumber(v.refsFound!)} dari ${formatNumber(v.refsTotal)} angka di gambar bisa diklik`}
+          </p>
+        )}
         <p className="mt-0.5 text-sm text-muted">Diunggah {formatDateTime(v.createdAt)}</p>
       </div>
       <FormError>{v.processError ?? (activate.error ?? ocr.error ?? remove.error)?.message}</FormError>

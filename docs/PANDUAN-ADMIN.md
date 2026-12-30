@@ -58,6 +58,8 @@ Harga tidak diisi di sini, melainkan lewat **Daftar harga**. Di menu ini Anda bi
 
 **Part & harga di katalog.** Saat membaca katalog, pengunjung bisa membuka **Part & harga** untuk melihat part di halaman itu beserta HET terbarunya. Tombol yang sama ada di **Pratinjau**, jadi Anda bisa memeriksanya sebelum katalog dipublikasikan. Nomor yang tidak ada di daftar harga tidak tampil.
 
+**Angka di gambar.** Pengunjung bisa mengetuk angka di gambar atau baris daftar part, lalu harganya disorot. Angka dikenali otomatis beberapa saat setelah PDF diproses; jumlahnya tertulis di versi katalog. Bila jumlahnya jauh dari total, buka **Pratinjau**: angka yang bisa diklik diberi latar biru muda. Baris daftarnya tetap bisa diklik walau angkanya tidak dikenali.
+
 **Istilah pencarian.** Nama part resmi berbahasa Inggris, sedangkan pelanggan mengetik "kampas rem" atau "aki". Daftar ini menghubungkan keduanya. Tambahkan istilah yang sering dicari tetapi tidak ditemukan, lalu pilih **Coba** untuk melihat hasilnya. Tulis padanannya persis seperti di nama part, termasuk singkatannya; pisahkan dengan koma.
 
 ## Statistik

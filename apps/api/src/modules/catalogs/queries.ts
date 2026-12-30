@@ -2,9 +2,11 @@ import type {
   AdminCatalog,
   AdminCatalogDetail,
   CatalogDetail,
+  CatalogSpots,
   CatalogSummary,
   CatalogVersion as VersionView,
   PageHit,
+  PageSpots,
   TextStatus,
   ViewerDocument,
   adminCatalogQuerySchema,
@@ -123,6 +125,7 @@ export async function getPublicCatalog(slug: string): Promise<CatalogDetail> {
       thumbUrl: `${base}/thumbs/{page}.webp`,
       searchPath: `/catalogs/${row.slug}/search`,
       partsPath: `/catalogs/${row.slug}/pages/{page}/parts`,
+      spotsPath: `/catalogs/${row.slug}/spots`,
       pageCount: row.pageCount!,
       fileSize: Number(row.fileSize),
       textStatus: row.textStatus!,
@@ -170,6 +173,15 @@ async function searchVersion(versionId: number, q: string): Promise<PageHit[]> {
 
 export const searchPublicCatalog = async (slug: string, q: string) => searchVersion((await findPublic(slug)).versionId!, q);
 
+async function spotsOf(versionId: number): Promise<CatalogSpots> {
+  const rows = await select<{ page: number; spots: PageSpots }>(
+    'SELECT page_number AS page, spots FROM catalog_pages WHERE version_id = :versionId AND spots IS NOT NULL ORDER BY page_number',
+    { versionId },
+  );
+  return Object.fromEntries(rows.map((r) => [r.page, r.spots]));
+}
+
+export const publicSpots = async (slug: string) => spotsOf((await findPublic(slug)).versionId!);
 export const publicPageParts = async (slug: string, page: number) => partsOfPage((await findPublic(slug)).versionId!, page);
 
 /* ---------- Admin ---------- */
@@ -214,6 +226,8 @@ export async function getAdminCatalog(id: number): Promise<AdminCatalogDetail> {
       partsFromPage: v.partsFromPage,
       textStatus: v.textStatus,
       partCount: partCounts.get(v.id) ?? 0,
+      refsTotal: v.refsTotal,
+      refsFound: v.refsFound,
       processStatus: v.processStatus,
       processError: v.processError,
       isCurrent: v.id === row.versionId,
@@ -228,6 +242,7 @@ export async function findVersion(catalogId: number, versionId: number) {
   return version;
 }
 
+export const adminSpots = async (catalogId: number, versionId: number) => spotsOf((await findVersion(catalogId, versionId)).id);
 export const adminPageParts = async (catalogId: number, versionId: number, page: number) => partsOfPage((await findVersion(catalogId, versionId)).id, page);
 
 export async function getPreview(catalogId: number, versionId: number): Promise<ViewerDocument> {
@@ -240,6 +255,7 @@ export async function getPreview(catalogId: number, versionId: number): Promise<
     thumbUrl: `${base}/thumbs/{page}.webp`,
     searchPath: `/admin/catalogs/${catalogId}/versions/${versionId}/search`,
     partsPath: `/admin/catalogs/${catalogId}/versions/${versionId}/pages/{page}/parts`,
+    spotsPath: `/admin/catalogs/${catalogId}/versions/${versionId}/spots`,
     pageCount: version.pageCount!,
     fileSize: Number(version.fileSize),
     textStatus: version.textStatus!,

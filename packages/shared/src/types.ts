@@ -137,11 +137,26 @@ export interface ViewerDocument {
   searchPath: string;
   /** Alamat API part per halaman, `{page}` diganti nomor halaman. Belum ada di katalog yang disimpan offline oleh versi lama. */
   partsPath?: string;
+  /** Alamat API letak angka dan baris yang bisa diklik. */
+  spotsPath?: string;
   pageCount: number;
   fileSize: number;
   textStatus: TextStatus;
   downloadUrl: string | null;
 }
+
+/** Letak di halaman: x, y, lebar, tinggi, semuanya sebagai bagian dari ukuran halaman (0 sampai 1). */
+export type SpotBox = [x: number, y: number, w: number, h: number];
+export interface PageSpots {
+  /** Kode kelompok gambar, misalnya "F-20-40". Halaman berurutan dengan kode sama memakai satu daftar part. */
+  group: string | null;
+  /** Angka di gambar. */
+  marks: [ref: number, ...box: SpotBox][];
+  /** Baris daftar part; `ref` null bila daftarnya tidak memakai angka gambar, misalnya di indeks. */
+  rows: [ref: number | null, number: string, ...box: SpotBox][];
+}
+/** Nomor halaman ke letak angka dan barisnya. */
+export type CatalogSpots = Record<string, PageSpots>;
 
 export type CatalogDetail = CatalogSummary & { document: ViewerDocument };
 
@@ -156,6 +171,9 @@ export interface CatalogVersion {
   textStatus: TextStatus | null;
   /** Jumlah Part Number terdaftar yang ditemukan di dalam PDF. */
   partCount: number;
+  /** Jumlah angka gambar menurut daftar part, dan yang berhasil dikenali. Null selama belum diperiksa. */
+  refsTotal: number | null;
+  refsFound: number | null;
   processStatus: 'pending' | 'processing' | 'ready' | 'failed';
   processError: string | null;
   isCurrent: boolean;
@@ -222,10 +240,12 @@ export type PartDetail = PartSummary & {
   /** Nomor lama yang digantikan part ini. */
   replaces: string[];
 };
-/** Part yang tercantum di satu halaman katalog. */
+/** Part untuk gambar di satu halaman katalog. */
 export interface PageParts {
-  /** Halaman yang memuat partnya; halaman berikutnya bila yang diminta hanya berisi gambar. */
+  /** Halaman yang diminta, atau halaman daftarnya bila yang diminta hanya berisi gambar. */
   page: number;
+  /** Semua halaman yang memuat daftar gambar ini. */
+  pages: number[];
   parts: PartSummary[];
 }
 export type AdminPart = PartSummary & { isActive: boolean };
