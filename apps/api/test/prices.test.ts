@@ -2,10 +2,11 @@ import type { AdminPartDetail, ImportBatch, ImportRow, PriceListDetail, RoleCode
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sequelize } from '../src/database/connection.ts';
 import { PartCategory, SparePart, SystemSetting } from '../src/database/models.ts';
+import { cleanPartNames } from '../src/database/migrations/010-clean-part-names.ts';
 import { handlers } from '../src/jobs/handlers.ts';
 import { processNextJob } from '../src/jobs/queue.ts';
 import { refreshPrices } from '../src/modules/prices/current-prices.ts';
-import { parseHet, parsePartNumber } from '../src/modules/prices/parse.ts';
+import { cleanName, parseHet, parsePartNumber } from '../src/modules/prices/parse.ts';
 import { describePage } from '../src/modules/seo/pages.ts';
 import { todayWib } from '../src/services/wib.ts';
 import { client, loginAs, makeUser, resetUsers } from './helpers.ts';
@@ -92,6 +93,27 @@ describe('impor', () => {
     expect((await client().get('/api/v1/prices?category=rem')).body.data).toHaveLength(1);
     expect((await client().get('/api/v1/part-categories')).body.data).toHaveLength(2);
     expect((await client().get('/api/v1/prices/info')).body.data).toMatchObject({ periods: ['2025-01'], effectiveFrom: '2025-01-01' });
+  });
+
+  it('nama dengan karakter rusak dipulihkan, saat impor maupun pada data lama', async () => {
+    const names = [['┬áCHAIN CONTOH', 'CHAIN CONTOH'], ['PNL CONTOH┬á┬á BARU', 'PNL CONTOH BARU'], ['FRAME CONTOH ┬á', 'FRAME CONTOH'], ['CUTTER (45┬░ IN)', 'CUTTER (45° IN)'], ['HOLDER 31.5├ù17├ù1.75', 'HOLDER 31.5×17×1.75'], ['TUBE #1 É_A', 'TUBE #1 É_A']] as const;
+    for (const [broken, fixed] of names) expect(cleanName(broken)).toBe(fixed);
+
+    const agent = await as('price_admin');
+    await publishList(agent, names.map(([broken], i) => [`UJI-000-B0${i}`, broken, 1000 + i]));
+    const stored = async () => [
+      (await SparePart.findAll({ order: ['partNumber'] })).map((p) => p.name),
+      (await sequelize.query('SELECT i.name_snapshot AS name FROM price_list_items i JOIN spare_parts p ON p.id = i.spare_part_id ORDER BY p.part_number'))[0].map((r) => (r as { name: string }).name),
+    ];
+    const expected = names.map(([, fixed]) => fixed);
+    expect(await stored()).toEqual([expected, expected]);
+
+    for (const [i, [broken]] of names.entries()) {
+      await sequelize.query('UPDATE spare_parts p JOIN price_list_items i ON i.spare_part_id = p.id SET p.name = ?, i.name_snapshot = ? WHERE p.part_number = ?', { replacements: [broken, broken, `UJI-000-B0${i}`] });
+    }
+    for (const statement of cleanPartNames.up) await sequelize.query(statement);
+    expect(await stored()).toEqual([expected, expected]);
+    expect(await priceOf('UJI000B03')).toBe(1003);
   });
 
   it('melaporkan baris gagal, menggabung duplikat sama, dan meminta pilihan untuk duplikat berbeda', async () => {
