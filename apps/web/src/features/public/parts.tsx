@@ -21,23 +21,27 @@ export const partUrl = (partNumber: string) => `/part/${normalizePartNumber(part
 
 export const DiscontinuedBadge = () => <Badge tone="warning"><span className="font-sans tracking-normal">Discontinue</span></Badge>;
 
-export const PartRow = ({ part, note }: { part: PartSummary; note?: string | undefined }) => (
-  <Link to={partUrl(part.partNumber)} className="group flex items-center gap-4 px-4 py-3 hover:bg-canvas md:px-5">
-    {part.photo && <PartPhoto photo={part.photo} name={part.name} className="size-14 rounded-lg" />}
-    <span className="min-w-0 flex-1">
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-sm font-semibold tracking-tight">
-        {part.partNumber} {part.isDiscontinued && <DiscontinuedBadge />}
+export const PartRow = ({ part, note }: { part: PartSummary; note?: string | undefined }) => {
+  // Part lama yang namanya berisi nomor pengganti: nama barangnya diambil dari penggantinya.
+  const detail = note || (partTitle(part) !== part.name && part.replacements.at(-1)!.name) || part.category?.name;
+  return (
+    <Link to={partUrl(part.partNumber)} className="group flex items-center gap-4 px-4 py-3 hover:bg-canvas md:px-5">
+      {part.photo && <PartPhoto photo={part.photo} name={part.name} className="size-14 rounded-lg" />}
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-sm font-semibold tracking-tight">
+          {part.partNumber} {part.isDiscontinued && <DiscontinuedBadge />}
+        </span>
+        <span className="mt-0.5 block break-words">{partTitle(part)}</span>
+        {detail && <span className="mt-0.5 line-clamp-1 text-sm text-muted">{detail}</span>}
       </span>
-      <span className="mt-0.5 block break-words">{partTitle(part)}</span>
-      {(note || part.category) && <span className="mt-0.5 line-clamp-1 text-sm text-muted">{note || part.category!.name}</span>}
-    </span>
-    <span className="shrink-0 text-right">
-      <span className="block font-semibold tabular-nums">{part.het === null ? <span className="text-sm font-normal text-muted">Belum ada harga</span> : formatRupiah(part.het)}</span>
-      {part.period && <span className="mt-0.5 block text-sm text-muted">{formatPeriod(part.period)}</span>}
-    </span>
-    <ChevronRight className="hidden size-5 shrink-0 text-zinc-400 sm:block" aria-hidden />
-  </Link>
-);
+      <span className="shrink-0 text-right">
+        <span className="block font-semibold tabular-nums">{part.het === null ? <span className="text-sm font-normal text-muted">Belum ada harga</span> : formatRupiah(part.het)}</span>
+        {part.period && <span className="mt-0.5 block text-sm text-muted">{formatPeriod(part.period)}</span>}
+      </span>
+      <ChevronRight className="hidden size-5 shrink-0 text-zinc-400 sm:block" aria-hidden />
+    </Link>
+  );
+};
 
 const partItem = (p: PartSummary): LibraryItem => ({ kind: 'part', url: partUrl(p.partNumber), title: partTitle(p), detail: p.partNumber });
 
@@ -177,6 +181,17 @@ export function PartPage() {
         </div>
       )}
 
+      {p.replaces?.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-xl font-bold tracking-tight">Menggantikan nomor lama</h2>
+          <ul className="flex flex-wrap gap-2">
+            {p.replaces.map((number) => (
+              <li key={number}><Link to={partUrl(number)} className={`${buttonClass('secondary')} font-mono`}>{number}</Link></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {p.models.length > 0 && (
         <section>
           <h2 className="mb-3 text-xl font-bold tracking-tight">Dipakai pada motor</h2>
@@ -196,9 +211,10 @@ export function PartPage() {
               {p.catalogPages.map((c) => (
                 <li key={c.slug} className="px-5 py-4">
                   <p className="flex items-center gap-2 font-medium"><BookOpen className="size-4 text-muted" aria-hidden /> {c.title}</p>
+                  {c.number && c.number !== p.partNumber && <p className="mt-1 text-sm text-muted">Tercetak dengan nomor lama <span className="font-mono">{c.number}</span></p>}
                   <p className="mt-2 flex flex-wrap gap-2">
                     {c.pages.map((page) => (
-                      <Link key={page} to={`/baca/${c.slug}?hal=${page}&cari=${encodeURIComponent(p.partNumber)}`} className={buttonClass('secondary')}>Halaman {page}</Link>
+                      <Link key={page} to={`/baca/${c.slug}?hal=${page}&cari=${encodeURIComponent(c.number ?? p.partNumber)}`} className={buttonClass('secondary')}>Halaman {page}</Link>
                     ))}
                   </p>
                 </li>

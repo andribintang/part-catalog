@@ -15,6 +15,7 @@ import { notFound } from '../../middleware/errors.ts';
 import { uploadMaxMb } from '../../services/settings.ts';
 import { select } from '../../services/db.ts';
 import { likePattern, offsetOf, pageMeta } from '../../services/pagination.ts';
+import { partsOfPage } from '../parts/queries.ts';
 import { isOcrAvailable } from '../../services/run-tool.ts';
 
 interface CatalogRow {
@@ -121,6 +122,7 @@ export async function getPublicCatalog(slug: string): Promise<CatalogDetail> {
       fileUrl: `${base}.pdf`,
       thumbUrl: `${base}/thumbs/{page}.webp`,
       searchPath: `/catalogs/${row.slug}/search`,
+      partsPath: `/catalogs/${row.slug}/pages/{page}/parts`,
       pageCount: row.pageCount!,
       fileSize: Number(row.fileSize),
       textStatus: row.textStatus!,
@@ -167,6 +169,8 @@ async function searchVersion(versionId: number, q: string): Promise<PageHit[]> {
 }
 
 export const searchPublicCatalog = async (slug: string, q: string) => searchVersion((await findPublic(slug)).versionId!, q);
+
+export const publicPageParts = async (slug: string, page: number) => partsOfPage((await findPublic(slug)).versionId!, page);
 
 /* ---------- Admin ---------- */
 
@@ -224,6 +228,8 @@ export async function findVersion(catalogId: number, versionId: number) {
   return version;
 }
 
+export const adminPageParts = async (catalogId: number, versionId: number, page: number) => partsOfPage((await findVersion(catalogId, versionId)).id, page);
+
 export async function getPreview(catalogId: number, versionId: number): Promise<ViewerDocument> {
   const [{ title }, version] = await Promise.all([getAdminCatalog(catalogId), findVersion(catalogId, versionId)]);
   if (version.processStatus !== 'ready') throw notFound('Versi ini belum selesai diproses');
@@ -233,6 +239,7 @@ export async function getPreview(catalogId: number, versionId: number): Promise<
     fileUrl: `${base}/file.pdf`,
     thumbUrl: `${base}/thumbs/{page}.webp`,
     searchPath: `/admin/catalogs/${catalogId}/versions/${versionId}/search`,
+    partsPath: `/admin/catalogs/${catalogId}/versions/${versionId}/pages/{page}/parts`,
     pageCount: version.pageCount!,
     fileSize: Number(version.fileSize),
     textStatus: version.textStatus!,

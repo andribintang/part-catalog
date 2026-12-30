@@ -12,7 +12,7 @@ import * as service from './service.ts';
 
 const idOf = (req: Request) => idParamSchema.parse(req.params).id;
 const versionParams = z.object({ id: z.coerce.number().int().positive(), versionId: z.coerce.number().int().positive() });
-const pageParam = z.coerce.number().int().positive();
+const pageParam = z.coerce.number().int().positive().max(100_000);
 
 mkdirSync(UPLOAD_TMP, { recursive: true });
 const pdfUpload: RequestHandler = async (req, res, next) => {
@@ -37,6 +37,9 @@ export const catalogPublicRoutes = Router()
   .get('/catalogs/:slug/search', async (req, res) => {
     const { slug } = slugParamSchema.parse(req.params);
     res.json({ data: await queries.searchPublicCatalog(slug, pageSearchSchema.parse(req.query).q) });
+  })
+  .get('/catalogs/:slug/pages/:page/parts', async (req, res) => {
+    res.json({ data: await queries.publicPageParts(slugParamSchema.parse(req.params).slug, pageParam.parse(req.params.page)) });
   });
 
 /** Dipasang terpisah dari API lain: satu katalog bisa meminta ratusan potongan dan thumbnail. */
@@ -120,6 +123,10 @@ export const catalogAdminRoutes = Router()
   .get('/:id/versions/:versionId/search', view, async (req, res) => {
     const { id, versionId } = versionParams.parse(req.params);
     res.json({ data: await queries.searchAdminVersion(id, versionId, pageSearchSchema.parse(req.query).q) });
+  })
+  .get('/:id/versions/:versionId/pages/:page/parts', view, async (req, res) => {
+    const { id, versionId } = versionParams.parse(req.params);
+    res.json({ data: await queries.adminPageParts(id, versionId, pageParam.parse(req.params.page)) });
   })
   .get('/:id/versions/:versionId/file.pdf', view, async (req, res) => {
     const { id, versionId } = versionParams.parse(req.params);

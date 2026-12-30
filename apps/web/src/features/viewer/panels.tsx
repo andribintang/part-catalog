@@ -1,14 +1,19 @@
-import type { PageHit, ViewerDocument } from '@pkh/shared';
-import { useQuery } from '@tanstack/react-query';
+import type { PageHit, PageParts, ViewerDocument } from '@pkh/shared';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button.tsx';
 import { Skeleton } from '../../components/ui/surface.tsx';
 import { api } from '../../lib/api.ts';
 import { formatNumber } from '../../lib/format.ts';
+import { PartRow } from '../public/parts.tsx';
 
-const Panel = ({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) => (
-  <aside aria-label={title} className="absolute inset-0 z-20 flex flex-col bg-white md:static md:w-72 md:shrink-0 md:border-r md:border-line">
+const FULL = 'inset-0 md:w-72';
+/** Di HP hanya menutupi bagian bawah, supaya gambar di katalog tetap terlihat. */
+const SHEET = 'inset-x-0 bottom-0 h-3/5 rounded-t-2xl border-t border-line shadow-[0_-8px_24px_rgb(0_0_0/0.15)] md:h-auto md:w-96 md:rounded-none md:border-t-0 md:shadow-none';
+
+const Panel = ({ title, onClose, children, sheet = false }: { title: string; onClose: () => void; children: ReactNode; sheet?: boolean }) => (
+  <aside aria-label={title} className={`absolute z-20 flex flex-col bg-white md:static md:shrink-0 md:border-r md:border-line ${sheet ? SHEET : FULL}`}>
     <div className="flex h-14 shrink-0 items-center justify-between border-b border-line pr-1 pl-4">
       <h2 className="font-semibold">{title}</h2>
       <button type="button" aria-label={`Tutup ${title.toLowerCase()}`} onClick={onClose} className="grid size-11 place-items-center rounded-xl hover:bg-canvas">
@@ -47,6 +52,58 @@ export function ThumbnailPanel({ doc, page, onSelect, onClose }: { doc: ViewerDo
           </li>
         ))}
       </ol>
+    </Panel>
+  );
+}
+
+/** Selama digulir nomor halaman terus berubah; daftar baru diminta setelah berhenti. */
+const SETTLE_MS = 300;
+
+export function PartsPanel({ path, page, onSelect, onClose }: { path: string; page: number; onSelect: (page: number) => void; onClose: () => void }) {
+  const [settled, setSettled] = useState(page);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(page), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [page]);
+  const { data, error, isPlaceholderData, refetch } = useQuery({
+    queryKey: ['page-parts', path, settled],
+    queryFn: () => api.get<PageParts>(path.replace('{page}', String(settled))),
+    placeholderData: keepPreviousData,
+  });
+  const list = useRef<HTMLDivElement>(null);
+  // Jangan dikembalikan, alasannya sama dengan scrollIntoView di atas.
+  useEffect(() => void list.current?.scrollTo(0, 0), [data]);
+  return (
+    <Panel sheet title="Part & harga" onClose={onClose}>
+      <div ref={list} aria-live="polite" aria-busy={isPlaceholderData || settled !== page} className={`flex-1 overflow-y-auto overscroll-contain ${isPlaceholderData ? 'opacity-50' : ''}`}>
+        {error ? (
+          <div className="p-4 text-sm">
+            <p>{navigator.onLine ? 'Daftar part gagal dimuat.' : 'Harga perlu koneksi internet. Katalognya tetap bisa dibaca.'}</p>
+            <Button variant="secondary" className="mt-3" onClick={() => void refetch()}>Coba lagi</Button>
+          </div>
+        ) : !data ? (
+          <Skeleton className="m-4 h-32" />
+        ) : data.parts.length ? (
+          <>
+            <div className="border-b border-line bg-canvas px-4 py-2 text-sm text-muted md:px-5">
+              {data.page === settled ? (
+                `${formatNumber(data.parts.length)} part di halaman ${data.page}`
+              ) : (
+                <>
+                  Daftar part ada di halaman berikutnya.{' '}
+                  <button type="button" onClick={() => onSelect(data.page)} className="min-h-11 font-medium text-ink underline underline-offset-4">Buka halaman {data.page}</button>
+                </>
+              )}
+            </div>
+            <ul className="divide-y divide-line">
+              {data.parts.map((p) => <li key={p.id}><PartRow part={p} /></li>)}
+            </ul>
+            <p className="border-t border-line p-4 text-sm text-muted md:px-5">Harga adalah HET terbaru. Nomor yang tidak ada di daftar harga tidak ditampilkan di sini.</p>
+          </>
+        ) : (
+          <p className="p-4 text-sm text-muted">Tidak ada part berharga di halaman ini. Buka halaman yang memuat daftar Part Number.</p>
+        )}
+      </div>
     </Panel>
   );
 }
