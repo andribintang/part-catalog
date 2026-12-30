@@ -19,7 +19,7 @@ import { useModel, useModels } from './queries.ts';
 export const facts = (m: ModelSummary) => [formatCc(m.engineCc), formatYears(m.yearStart, m.yearEnd)].filter(Boolean).join(' · ');
 
 export const ModelGrid = ({ models }: { models: ModelSummary[] }) => (
-  <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+  <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
     {models.map((m) => (
       <li key={m.id}>
         <Link
@@ -139,41 +139,43 @@ export function ModelPage() {
       <Link to={`/katalog/${m.category.slug}`} className="mb-3 -ml-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-ink">
         <ChevronLeft className="size-4" aria-hidden /> {m.category.name}
       </Link>
-      <div className="flex items-center gap-4 md:gap-6">
-        <div className="w-32 shrink-0 overflow-hidden rounded-2xl border border-line md:w-52">
-          <MotorPhoto photo={m.photo} name={m.name} className="aspect-4/3 w-full" />
-          <div className="livery h-1.5" aria-hidden />
+      <div className="grid gap-8 lg:grid-cols-[24rem_1fr] lg:grid-rows-[auto_1fr] lg:gap-x-10">
+        <div className="flex items-center gap-4 md:gap-6 lg:gap-5">
+          <div className="w-32 shrink-0 overflow-hidden rounded-2xl border border-line md:w-52 lg:w-40">
+            <MotorPhoto photo={m.photo} name={m.name} className="aspect-4/3 w-full" />
+            <div className="livery h-1.5" aria-hidden />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="display text-4xl break-words normal-case md:text-6xl lg:text-4xl">{m.name}</h1>
+            <p className="mt-1.5 text-muted">{[m.modelCode && `Kode ${m.modelCode}`, facts(m)].filter(Boolean).join(' · ')}</p>
+            <SaveButton item={item!} className="mt-3" />
+          </div>
         </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="display text-4xl break-words normal-case md:text-6xl">{m.name}</h1>
-          <p className="mt-1.5 text-muted">{[m.modelCode && `Kode ${m.modelCode}`, facts(m)].filter(Boolean).join(' · ')}</p>
-          <SaveButton item={item!} className="mt-3" />
-        </div>
+        <section className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <SectionTitle>Katalog part</SectionTitle>
+          <ModelCatalogs model={m} />
+        </section>
+        {m.variants.length > 0 && (
+          <details className="group self-start rounded-2xl border border-line bg-white">
+            <summary className="flex min-h-14 list-none items-center gap-3 px-5 [&::-webkit-details-marker]:hidden">
+              <h2 className="display text-xl">Tipe dan varian</h2>
+              <span className="text-sm text-muted">{m.variants.length}</span>
+              <ChevronDown className="ml-auto size-5 text-muted transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <ul className="divide-y divide-line border-t border-line">
+              {m.variants.map((v) => (
+                <li key={v.id} className="flex flex-wrap justify-between gap-x-4 px-5 py-3.5">
+                  <span className="font-medium">
+                    {v.name}
+                    {v.variantCode && <span className="ml-2 font-mono text-sm font-normal text-muted">{v.variantCode}</span>}
+                  </span>
+                  <span className="text-sm text-muted">{formatYears(v.yearStart, v.yearEnd)}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
-      <section className="mt-8">
-        <SectionTitle>Katalog part</SectionTitle>
-        <ModelCatalogs model={m} />
-      </section>
-      {m.variants.length > 0 && (
-        <details className="group mt-8 rounded-2xl border border-line bg-white">
-          <summary className="flex min-h-14 list-none items-center gap-3 px-5 [&::-webkit-details-marker]:hidden">
-            <h2 className="display text-xl">Tipe dan varian</h2>
-            <span className="text-sm text-muted">{m.variants.length}</span>
-            <ChevronDown className="ml-auto size-5 text-muted transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <ul className="divide-y divide-line border-t border-line">
-            {m.variants.map((v) => (
-              <li key={v.id} className="flex flex-wrap justify-between gap-x-4 px-5 py-3.5">
-                <span className="font-medium">
-                  {v.name}
-                  {v.variantCode && <span className="ml-2 font-mono text-sm font-normal text-muted">{v.variantCode}</span>}
-                </span>
-                <span className="text-sm text-muted">{formatYears(v.yearStart, v.yearEnd)}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </>
   );
 }

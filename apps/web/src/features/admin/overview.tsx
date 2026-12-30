@@ -33,7 +33,7 @@ export function OverviewPage() {
       {error && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
           {STATS.map(([key, label]) =>
             data ? (
               <div key={key} className="flex flex-col-reverse rounded-2xl border border-line bg-white p-5">
@@ -46,13 +46,15 @@ export function OverviewPage() {
           )}
         </dl>
       )}
-      {can(user, 'analytics.view') && <VisitsSummary />}
-      {can(user, 'logs.view') && (
-        <section className="mt-10">
-          <h2 className="mb-4 text-lg font-bold">Aktivitas terbaru</h2>
-          <ActivityList limit={6} />
-        </section>
-      )}
+      <div className="grid gap-x-8 xl:grid-cols-2">
+        {can(user, 'analytics.view') && <VisitsSummary />}
+        {can(user, 'logs.view') && (
+          <section className="mt-10">
+            <h2 className="mb-4 text-lg font-bold">Aktivitas terbaru</h2>
+            <ActivityList limit={6} />
+          </section>
+        )}
+      </div>
     </>
   );
 }

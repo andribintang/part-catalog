@@ -44,7 +44,7 @@ export function PublicLayout() {
       </a>
       <OfflineBanner />
       <header className="sticky top-0 z-20 bg-carbon text-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
+        <div className="shell flex h-16 items-center gap-6">
           <Link to="/" aria-label={`${appName}, beranda`} className="shrink-0 rounded-lg">
             <Logo dark />
           </Link>
@@ -63,7 +63,7 @@ export function PublicLayout() {
             ))}
           </nav>
           {!hasOwnSearch && (
-            <div className="ml-auto hidden w-full max-w-xs md:block">
+            <div className="ml-auto hidden w-full max-w-xs md:block xl:max-w-md">
               <SearchForm />
             </div>
           )}
@@ -71,12 +71,12 @@ export function PublicLayout() {
         <div className="livery h-1" aria-hidden />
       </header>
 
-      <main id="konten" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:py-10">
+      <main id="konten" className="shell flex-1 py-6 md:py-10">
         <Outlet />
       </main>
 
       <footer className="border-t border-line bg-white pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-6 text-sm text-muted">
+        <div className="shell flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-6 text-sm text-muted">
           <p>Versi {__APP_VERSION__}</p>
           <Link to="/tentang" className="-my-3 inline-flex min-h-11 items-center font-medium text-ink underline-offset-4 hover:underline">
             Tentang aplikasi

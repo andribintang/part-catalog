@@ -41,33 +41,40 @@ export function SavedPage() {
   return (
     <>
       <PageHeader title="Tersimpan" description="Hanya ada di perangkat ini." />
-      {saved.length ? (
-        <Items items={saved} onRemove={favorites.remove} />
-      ) : (
-        <EmptyState icon={Bookmark} title="Belum ada yang disimpan" action={<Link to="/katalog" className={buttonClass('secondary')}>Jelajahi katalog</Link>}>
-          Tekan Simpan pada part, model, atau katalog.
-        </EmptyState>
-      )}
-      {offline.length > 0 && (
-        <section className="mt-10">
-          <h2 className="mb-3 text-xl font-bold tracking-tight">
-            Tersedia offline <span className="font-normal text-muted">{formatSize(offline.reduce((sum, r) => sum + r.size, 0))}</span>
-          </h2>
-          <Items
-            items={offline.map((r) => ({ kind: 'catalog', url: `/baca/${r.slug}`, title: r.title, detail: `${r.detail}, ${formatSize(r.size)}` }))}
-            onRemove={(item) => void removeOffline(offline.find((r) => item.url === `/baca/${r.slug}`)!)}
-          />
-        </section>
-      )}
-      {seen.length > 0 && (
-        <section className="mt-10">
-          <div className="mb-3 flex items-center justify-between gap-4">
-            <h2 className="text-xl font-bold tracking-tight">Terakhir dilihat</h2>
-            <Button variant="ghost" onClick={recent.clear}>Hapus riwayat</Button>
-          </div>
-          <Items items={seen} onRemove={recent.remove} />
-        </section>
-      )}
+      <div className={`grid gap-10 ${seen.length ? 'lg:grid-cols-2 lg:items-start lg:gap-8' : ''}`}>
+        <div className="min-w-0 space-y-10">
+          <section>
+            <h2 className="mb-3 flex min-h-11 items-center text-xl font-bold tracking-tight">Disimpan</h2>
+            {saved.length ? (
+              <Items items={saved} onRemove={favorites.remove} />
+            ) : (
+              <EmptyState icon={Bookmark} title="Belum ada yang disimpan" action={<Link to="/katalog" className={buttonClass('secondary')}>Jelajahi katalog</Link>}>
+                Tekan Simpan pada part, model, atau katalog.
+              </EmptyState>
+            )}
+          </section>
+          {offline.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-xl font-bold tracking-tight">
+                Tersedia offline <span className="font-normal text-muted">{formatSize(offline.reduce((sum, r) => sum + r.size, 0))}</span>
+              </h2>
+              <Items
+                items={offline.map((r) => ({ kind: 'catalog', url: `/baca/${r.slug}`, title: r.title, detail: `${r.detail}, ${formatSize(r.size)}` }))}
+                onRemove={(item) => void removeOffline(offline.find((r) => item.url === `/baca/${r.slug}`)!)}
+              />
+            </section>
+          )}
+        </div>
+        {seen.length > 0 && (
+          <section className="min-w-0">
+            <div className="mb-3 flex items-center justify-between gap-4">
+              <h2 className="text-xl font-bold tracking-tight">Terakhir dilihat</h2>
+              <Button variant="ghost" onClick={recent.clear}>Hapus riwayat</Button>
+            </div>
+            <Items items={seen} onRemove={recent.remove} />
+          </section>
+        )}
+      </div>
     </>
   );
 }
