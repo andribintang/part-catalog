@@ -148,8 +148,8 @@ describe('alur katalog', () => {
     try {
       const { id } = await add(agent);
       const pages = [
-        // 77 tidak ada di daftar, jadi bukan penunjuk part.
-        { title: 'F-7 PENUTUP', marks: [[1, 100, 600], [12, 300, 650], [12, 400, 550], [77, 200, 450]], rows: [['1', '99999-UJI-B01', 'PENUTUP']] },
+        // 77 dan 11 tidak ada di daftar, jadi bukan penunjuk part; 11 juga tidak boleh terbaca sebagai 1.
+        { title: 'F-7 PENUTUP', marks: [[1, 100, 600], [12, 300, 650], [12, 400, 550], [77, 200, 450], [11, 300, 520]], rows: [['1', '99999-UJI-B01', 'PENUTUP']] },
         { title: 'F-7 PENUTUP', marks: [], rows: [['', '99999-UJI-B11', 'PILIHAN LAIN'], ['12', '99999-UJI-B12', 'BAUT'], ['2', '99999-UJI-B02', 'CONTOH']] },
         { title: 'F-8 CONTOH', marks: [[2, 100, 600]], rows: [['2', '99999-UJI-B02', 'CONTOH']] },
       ] satisfies Parameters<typeof makePdf>[0];
