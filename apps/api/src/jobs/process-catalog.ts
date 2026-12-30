@@ -45,6 +45,15 @@ async function inspect(path: string): Promise<PageInfo[]> {
   return pages;
 }
 
+/**
+ * Menyusun file agar viewer cukup mengunduh potongan yang dibaca. PDF.js memeriksa halaman terakhir saat membuka file
+ * dan untuk itu membaca keterangan semua halaman, jadi keterangannya dikumpulkan dalam object stream. Jangan memakai
+ * --linearize: keterangan halaman jadi tersebar, dan membuka katalog 300 halaman mengunduh hampir seluruh isinya.
+ */
+const arrange = (from: string, to: string) =>
+  // Kode 3 = berhasil dengan peringatan.
+  runTool('qpdf', ['--object-streams=generate', from, to], { okCodes: [0, 3] });
+
 async function extractText(path: string, pageCount: number) {
   const output = await runTool('pdftotext', ['-enc', 'UTF-8', path, '-'], { timeoutMinutes: 10 });
   const pages = output.split('\f');
@@ -112,17 +121,16 @@ export const processCatalog = ({ versionId }: { versionId: number }) =>
     async (version) => {
       const paths = pathsOf(version.filePath);
       const pages = await inspect(paths.source);
-      // Kode 3 = berhasil dengan peringatan. Linearisasi membuat halaman pertama tampil tanpa mengunduh seluruh file.
-      const linear = join(paths.work, 'linear.pdf');
+      const arranged = join(paths.work, 'arranged.pdf');
       try {
-        await runTool('qpdf', ['--linearize', '--object-streams=generate', paths.source, linear], { okCodes: [0, 3] });
+        await arrange(paths.source, arranged);
       } catch (error) {
         if ((error as { code?: unknown }).code === 2) throw new FileProblem('PDF rusak atau tidak dapat dibaca.');
         throw error;
       }
-      const texts = await extractText(linear, pages.length);
-      await makeThumbnails(linear, paths.thumbs, paths.work);
-      await rename(linear, paths.document);
+      const texts = await extractText(arranged, pages.length);
+      await makeThumbnails(arranged, paths.thumbs, paths.work);
+      await rename(arranged, paths.document);
       const readable = texts.filter(hasText).length;
       await savePages(version, pages, texts, readable * 2 >= pages.length ? 'native' : 'none');
       await rm(paths.source, { force: true });
@@ -138,7 +146,7 @@ export const ocrCatalog = ({ versionId }: { versionId: number }) =>
       if (!(await isOcrAvailable())) throw new FileProblem('OCR belum terpasang di server.');
       const paths = pathsOf(version.filePath);
       const output = join(paths.work, 'ocr.pdf');
-      const linear = join(paths.work, 'linear.pdf');
+      const arranged = join(paths.work, 'arranged.pdf');
       try {
         await runTool(
           'ocrmypdf',
@@ -148,11 +156,11 @@ export const ocrCatalog = ({ versionId }: { versionId: number }) =>
       } catch {
         throw new FileProblem('OCR gagal membaca file ini. Katalog tetap bisa dibuka tanpa pencarian teks.');
       }
-      await runTool('qpdf', ['--linearize', output, linear], { okCodes: [0, 3] });
-      const pages = await inspect(linear);
-      const texts = await extractText(linear, pages.length);
-      await makeThumbnails(linear, paths.thumbs, paths.work);
-      await rename(linear, paths.document);
+      await arrange(output, arranged);
+      const pages = await inspect(arranged);
+      const texts = await extractText(arranged, pages.length);
+      await makeThumbnails(arranged, paths.thumbs, paths.work);
+      await rename(arranged, paths.document);
       await savePages(version, pages, texts, texts.some(hasText) ? 'ocr' : 'none');
     },
     'ready',

@@ -82,7 +82,7 @@ flowchart TB
 ### 3.1 Alur upload PDF
 
 1. Admin mengunggah; server memeriksa ukuran, isi awal file (`%PDF`), dan membuka strukturnya. File terkunci atau rusak ditolak dengan alasan jelas.
-2. Worker mengoptimalkan file untuk pembacaan per potongan (linearisasi dengan `qpdf`).
+2. Worker mengoptimalkan file untuk pembacaan per potongan (disusun ulang dengan `qpdf`).
 3. Worker membuat thumbnail WebP setiap halaman.
 4. Worker mengambil teks setiap halaman. Bila tidak ada teks, katalog ditandai **hasil scan** dan bisa diproses OCR (`ocrmypdf`).
 5. Worker mencocokkan teks dengan Part Number yang **sudah ada** di database. Tidak ada nomor yang dikarang; nomor tak dikenal masuk daftar tinjauan admin.

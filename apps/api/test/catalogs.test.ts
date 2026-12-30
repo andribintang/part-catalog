@@ -234,3 +234,13 @@ describe('hak akses katalog', () => {
     expect(await Catalog.count()).toBe(0);
   });
 });
+
+it('keterangan halaman dikumpulkan, supaya membuka katalog tidak mengunduh seluruh file', async () => {
+  const agent = await as('catalog_admin');
+  const id = await published(agent);
+  const { filePath } = (await CatalogVersion.findOne({ where: { catalogId: id }, rejectOnEmpty: true }));
+  const content = readFileSync(join(env.STORAGE_DIR, filePath, 'document.pdf'), 'latin1');
+  expect(content).toContain('/ObjStm');
+  expect(content).not.toMatch(/\/Type\s*\/Page\b/);
+  expect(content).not.toContain('/Linearized');
+});

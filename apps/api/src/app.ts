@@ -54,7 +54,8 @@ export function createApp() {
           upgradeInsecureRequests: isHttps ? [] : null,
         },
       },
-      strictTransportSecurity: isHttps,
+      // Tanpa includeSubDomains: situs lain di domain yang sama belum tentu memakai HTTPS.
+      strictTransportSecurity: isHttps && { maxAge: 31_536_000, includeSubDomains: false },
     }),
   );
   app.use(compression());

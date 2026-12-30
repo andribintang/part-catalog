@@ -6,6 +6,10 @@ import 'pdfjs-dist/web/pdf_viewer.css';
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 // Komponen viewer PDF.js mencari pustaka intinya di sini.
 (globalThis as { pdfjsLib?: typeof pdfjs }).pdfjsLib = pdfjs;
+// Diunduh bersamaan sejak awal, bukan berurutan setelah data katalog tiba.
+const loadViewer = () => import('pdfjs-dist/web/pdf_viewer.mjs');
+void loadViewer().catch(() => {});
+void fetch(workerUrl).catch(() => {});
 
 export type Engine = Awaited<ReturnType<typeof openPdf>>;
 export const MIN_SCALE = 0.25;
@@ -51,7 +55,7 @@ interface Handlers {
 }
 
 export async function openPdf(container: HTMLDivElement, url: string, initialPage: () => number, handlers: Handlers, signal: AbortSignal) {
-  const { EventBus, PDFLinkService, PDFViewer: Viewer } = await import('pdfjs-dist/web/pdf_viewer.mjs');
+  const { EventBus, PDFLinkService, PDFViewer: Viewer } = await loadViewer();
   signal.throwIfAborted();
   const assets = `/pdfjs/${pdfjs.version}`;
   const task = pdfjs.getDocument({
