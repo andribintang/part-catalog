@@ -1,3 +1,4 @@
+import { setPriority } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { logger } from './config/logger.ts';
 import { sequelize } from './database/connection.ts';
@@ -10,6 +11,8 @@ import { todayWib } from './services/wib.ts';
 
 // Jalankan tepat satu worker (lihat requeueInterrupted).
 const IDLE_MS = 2000;
+// Mengalah pada API dan aplikasi lain di server yang sama; program PDF dan OCR yang dipanggil ikut mewarisinya.
+setPriority(10);
 let running = true;
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => (running = false));
 

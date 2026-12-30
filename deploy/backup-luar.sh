@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Menyalin backup database, PDF, dan foto ke penyimpanan di luar server dengan rclone.
-# Pemakaian: BACKUP_TUJUAN=pkh-aman: bash deploy/backup-luar.sh
+# Pemakaian: BACKUP_TUJUAN=pkh-aman: bash /var/www/part-katalog/deploy/backup-luar.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${BACKUP_TUJUAN:?Isi BACKUP_TUJUAN dengan nama tujuan rclone, misalnya pkh-aman:}"
@@ -11,7 +11,7 @@ today=$(TZ=Asia/Jakarta date +%Y%m%d)
 
 # Tanpa backup baru, menyalin hanya akan memberi rasa aman yang keliru.
 if [ -z "$(find "$storage/backups" -name '*.sql.gz' -mmin -1560 -print -quit)" ]; then
-  echo "Tidak ada backup database dalam 26 jam terakhir. Periksa menu Pengaturan dan pkh-worker." >&2
+  echo "Tidak ada backup database dalam 26 jam terakhir. Periksa menu Pengaturan dan part-katalog-worker." >&2
   exit 1
 fi
 

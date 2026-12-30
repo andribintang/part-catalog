@@ -11,6 +11,7 @@ export default async function setup() {
     port: env.DB_PORT,
     user: env.DB_USER,
     password: env.DB_PASSWORD,
+    allowPublicKeyRetrieval: true,
   });
   await connection.query(`DROP DATABASE IF EXISTS ${DB}`);
   await connection.query(`CREATE DATABASE ${DB} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`);
