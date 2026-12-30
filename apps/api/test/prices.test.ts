@@ -6,6 +6,7 @@ import { handlers } from '../src/jobs/handlers.ts';
 import { processNextJob } from '../src/jobs/queue.ts';
 import { refreshPrices } from '../src/modules/prices/current-prices.ts';
 import { parseHet, parsePartNumber } from '../src/modules/prices/parse.ts';
+import { describePage } from '../src/modules/seo/pages.ts';
 import { todayWib } from '../src/services/wib.ts';
 import { client, loginAs, makeUser, resetUsers } from './helpers.ts';
 import { makeXlsx } from './xlsx.ts';
@@ -161,7 +162,7 @@ describe('impor', () => {
     const row = (await client().get('/api/v1/search?q=UJI00001')).body.data.parts[0];
     expect(row.replacements.at(-1)).toEqual({ partNumber: 'UJI00003', name: 'PAD BARU', isDiscontinued: false });
     expect((await client().get('/api/v1/prices?q=UJI00001')).body.data[0].replacements).toHaveLength(2);
-    expect((await client().get('/part/UJI00001')).text).toContain('UJI00001 Digantikan oleh UJI00003');
+    expect((await describePage('/part/UJI00001', new URLSearchParams())).title).toBe('UJI00001 Digantikan oleh UJI00003');
 
     // Pilihan admin mengalahkan isi file.
     const part = (await agent.get('/api/v1/admin/parts?q=UJI00001')).body.data[0];
