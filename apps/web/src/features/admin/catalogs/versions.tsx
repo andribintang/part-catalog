@@ -60,10 +60,50 @@ function UploadForm({ catalog, onDone }: { catalog: AdminCatalogDetail; onDone: 
   );
 }
 
+function PartsPageForm({ base, version, onDone }: { base: string; version: CatalogVersion; onDone: () => void }) {
+  const refresh = useRefreshCatalogs();
+  const save = useMutation({
+    mutationFn: (partsFromPage: string) => api.patch(base, { partsFromPage }),
+    onSuccess: () => {
+      void refresh();
+      // Pencocokan berjalan di worker; jumlah part diambil lagi setelah selesai.
+      setTimeout(() => void refresh(), 5000);
+      onDone();
+    },
+  });
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(String(new FormData(e.currentTarget).get('partsFromPage')));
+      }}
+    >
+      <FormError>{formMessage(save.error)}</FormError>
+      <TextField
+        label="Daftar part dimulai di halaman"
+        name="partsFromPage"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={version.pageCount ?? undefined}
+        defaultValue={version.partsFromPage}
+        hint="Nomor halaman seperti di pratinjau. Halaman sebelumnya berisi petunjuk pemakaian; contoh nomor di sana sering milik motor lain."
+        error={fieldsOf(save.error).partsFromPage}
+      />
+      <Button type="submit" loading={save.isPending} className="w-full">
+        Simpan
+      </Button>
+    </form>
+  );
+}
+
 const TEXT = { native: 'Teks bisa dicari', ocr: 'Teks hasil OCR', none: 'Hasil scan, tanpa teks' };
 
 function VersionRow({ catalog, version: v, canEdit }: { catalog: AdminCatalogDetail; version: CatalogVersion; canEdit: boolean }) {
   const refresh = useRefreshCatalogs();
+  const [editingPage, setEditingPage] = useState(false);
   const base = `/admin/catalogs/${catalog.id}/versions/${v.id}`;
   const activate = useMutation({ mutationFn: () => api.post(`${base}/activate`), onSuccess: refresh });
   const ocr = useMutation({ mutationFn: () => api.post(`${base}/ocr`), onSuccess: refresh });
@@ -86,6 +126,9 @@ function VersionRow({ catalog, version: v, canEdit }: { catalog: AdminCatalogDet
         <p className="mt-1 text-sm break-words text-muted">
           {[v.originalName, v.pageCount && `${formatNumber(v.pageCount)} halaman`, formatSize(v.fileSize), v.textStatus && TEXT[v.textStatus], v.partCount && `${formatNumber(v.partCount)} part dikenali`].filter(Boolean).join(' · ')}
         </p>
+        {ready && v.textStatus !== 'none' && (
+          <p className="mt-0.5 text-sm text-muted">Part dicocokkan mulai halaman {formatNumber(v.partsFromPage)}</p>
+        )}
         <p className="mt-0.5 text-sm text-muted">Diunggah {formatDateTime(v.createdAt)}</p>
       </div>
       <FormError>{v.processError ?? (activate.error ?? ocr.error ?? remove.error)?.message}</FormError>
@@ -105,10 +148,20 @@ function VersionRow({ catalog, version: v, canEdit }: { catalog: AdminCatalogDet
             Jalankan OCR
           </Button>
         )}
+        {canEdit && ready && v.textStatus !== 'none' && (
+          <Button variant="secondary" onClick={() => setEditingPage(true)}>
+            Ubah awal daftar part
+          </Button>
+        )}
         {canEdit && !live && (ready || v.processStatus === 'failed') && (
           <ConfirmButton label="Hapus" confirmLabel="Ya, hapus versi" loading={remove.isPending} onConfirm={() => remove.mutate()} />
         )}
       </div>
+      {editingPage && (
+        <Dialog title="Awal daftar part" onClose={() => setEditingPage(false)}>
+          <PartsPageForm base={base} version={v} onDone={() => setEditingPage(false)} />
+        </Dialog>
+      )}
     </li>
   );
 }

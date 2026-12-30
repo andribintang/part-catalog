@@ -240,6 +240,8 @@ export class CatalogVersion extends Model<InferAttributes<CatalogVersion>, Infer
   declare fileSize: number;
   declare sha256: string;
   declare pageCount: CreationOptional<number | null>;
+  /** Halaman sebelum ini (petunjuk pemakaian) tidak dicocokkan dengan data part. */
+  declare partsFromPage: CreationOptional<number>;
   declare textStatus: CreationOptional<TextStatus | null>;
   declare processStatus: CreationOptional<'pending' | 'processing' | 'ready' | 'failed'>;
   declare processError: CreationOptional<string | null>;
@@ -257,6 +259,7 @@ CatalogVersion.init(
     fileSize: DataTypes.BIGINT.UNSIGNED,
     sha256: DataTypes.CHAR(64),
     pageCount: DataTypes.INTEGER.UNSIGNED,
+    partsFromPage: { type: DataTypes.INTEGER.UNSIGNED, defaultValue: 1 },
     textStatus: DataTypes.ENUM('native', 'ocr', 'none'),
     processStatus: { type: DataTypes.ENUM('pending', 'processing', 'ready', 'failed'), defaultValue: 'pending' },
     processError: DataTypes.STRING(500),

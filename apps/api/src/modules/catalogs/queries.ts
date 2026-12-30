@@ -207,6 +207,7 @@ export async function getAdminCatalog(id: number): Promise<AdminCatalogDetail> {
       originalName: v.originalName,
       fileSize: Number(v.fileSize),
       pageCount: v.pageCount,
+      partsFromPage: v.partsFromPage,
       textStatus: v.textStatus,
       partCount: partCounts.get(v.id) ?? 0,
       processStatus: v.processStatus,

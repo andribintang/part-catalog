@@ -130,6 +130,10 @@ export const versionLabelSchema = z.object({
   versionLabel: z.string('Label versi wajib diisi').trim().min(1, 'Label versi wajib diisi').max(40, 'Maksimal 40 karakter'),
 });
 
+export const partsFromPageSchema = z.object({
+  partsFromPage: z.coerce.number('Isi nomor halaman').int('Isi nomor halaman').min(1, 'Minimal halaman 1'),
+});
+
 export const adminCatalogQuerySchema = pageQuerySchema.extend({
   q: z.string().trim().max(100).default(''),
   model: z.coerce.number().int().positive().optional(),
