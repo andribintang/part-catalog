@@ -26,8 +26,23 @@ cd "$APP_DIR"
 if [ -f .env ]; then PORT=$(env_value PORT); fi
 command -v pm2 >/dev/null || die "PM2 tidak ditemukan. Jalankan dari akun root yang sama dengan aplikasi lain."
 command -v nginx >/dev/null || die "Nginx tidak ditemukan."
-mysql -e 'SELECT 1' >/dev/null 2>&1 || die "Tidak bisa masuk ke MySQL sebagai root. Jalankan 'mysql' untuk melihat pesannya."
-MYSQL_VERSION=$(mysql -N -e 'SELECT VERSION()')
+command -v mysql >/dev/null || die "Program mysql tidak ditemukan di server ini."
+# Akses admin MySQL: root tanpa kata sandi, akun pemeliharaan bawaan Ubuntu, atau kata sandi root yang diketik.
+MYSQL_ARGS=(-uroot) ROOT_PASSWORD=
+mysql_admin() {
+  if [ -n "$ROOT_PASSWORD" ]; then MYSQL_PWD=$ROOT_PASSWORD mysql "${MYSQL_ARGS[@]}" "$@"; else mysql "${MYSQL_ARGS[@]}" "$@"; fi
+}
+can_login() { mysql_admin -e 'SELECT 1' >/dev/null 2>&1 </dev/null; }
+if ! can_login; then
+  MYSQL_ARGS=(--defaults-file=/etc/mysql/debian.cnf)
+  if ! can_login; then
+    MYSQL_ARGS=(-uroot)
+    [ -t 0 ] || die "MySQL meminta kata sandi root. Jalankan skrip ini langsung dari terminal."
+    read -rsp "Kata sandi root MySQL (tidak ditampilkan dan tidak disimpan): " ROOT_PASSWORD; echo
+    can_login || die "Tidak bisa masuk ke MySQL: $(mysql_admin -e 'SELECT 1' 2>&1 </dev/null | tail -1)"
+  fi
+fi
+MYSQL_VERSION=$(mysql_admin -N -e 'SELECT VERSION()')
 case $MYSQL_VERSION in
   *MariaDB*) die "Server memakai MariaDB ($MYSQL_VERSION), sedangkan aplikasi ini membutuhkan MySQL 8. Tidak ada yang diubah." ;;
   8.*|9.*) echo "MySQL $MYSQL_VERSION" ;;
@@ -100,7 +115,7 @@ fi
 chown root:"$APP_USER" .env && chmod 640 .env
 DB_NAME=$(env_value DB_NAME) DB_USER=$(env_value DB_USER) DB_PASSWORD=$(env_value DB_PASSWORD)
 # Lewat stdin, supaya kata sandinya tidak terlihat di daftar proses.
-mysql <<SQL
+mysql_admin <<SQL
 CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 CREATE USER IF NOT EXISTS '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASSWORD';
 CREATE USER IF NOT EXISTS '$DB_USER'@'127.0.0.1' IDENTIFIED BY '$DB_PASSWORD';
@@ -125,7 +140,7 @@ fi
 healthy || { pm2 logs part-katalog-api --lines 40 --nostream; die "Aplikasi tidak merespons di port $PORT."; }
 pm2 save >/dev/null
 systemctl is-enabled pm2-root >/dev/null 2>&1 || pm2 startup systemd -u root --hp /root >/dev/null
-if [ "$(mysql -N -e "SELECT COUNT(*) FROM \`$DB_NAME\`.users")" = 0 ]; then
+if [ "$(mysql_admin -N -e "SELECT COUNT(*) FROM \`$DB_NAME\`.users")" = 0 ]; then
   (umask 077; { echo "https://$DOMAIN/admin"; app_cli create-admin --name "Super Admin" --email "$ADMIN_EMAIL"; } > "$CREDENTIALS")
 fi
 
