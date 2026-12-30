@@ -38,7 +38,7 @@ async function encode(image: Sharp, longest: number): Promise<Buffer> {
  * Menyimpan gambar unggahan sebagai WebP. Gambar selalu dikodekan ulang, sehingga
  * metadata (misalnya lokasi GPS) dan isi berbahaya yang diselipkan ikut terbuang.
  */
-export async function saveImage(folder: 'models' | 'parts', input: Buffer): Promise<string> {
+export async function saveImage(folder: 'models' | 'parts' | 'catalogs', input: Buffer): Promise<string> {
   const invalid = () => new AppError(422, 'INVALID_IMAGE', 'File harus berupa gambar JPG, PNG, atau WebP yang utuh');
   const key = `${folder}/${randomUUID()}`;
   let outputs: [string, Buffer][];

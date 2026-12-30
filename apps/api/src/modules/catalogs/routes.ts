@@ -5,6 +5,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import { requirePermission } from '../../middleware/auth.ts';
 import { AppError } from '../../middleware/errors.ts';
+import { photoUpload } from '../../middleware/photo-upload.ts';
 import { UPLOAD_TMP, sendStored } from '../../services/catalog-files.ts';
 import { uploadMaxMb } from '../../services/settings.ts';
 import * as queries from './queries.ts';
@@ -85,6 +86,15 @@ export const catalogAdminRoutes = Router()
   .delete('/:id', remove, async (req, res) => {
     await service.deleteCatalog(req, idOf(req));
     res.status(204).end();
+  })
+  .post('/:id/photo', update, photoUpload, async (req, res) => {
+    if (!req.file) throw new AppError(422, 'VALIDATION', 'Pilih gambar terlebih dahulu');
+    await service.setCatalogPhoto(req, idOf(req), req.file.buffer);
+    res.json({ data: await queries.getAdminCatalog(idOf(req)) });
+  })
+  .delete('/:id/photo', update, async (req, res) => {
+    await service.setCatalogPhoto(req, idOf(req), null);
+    res.json({ data: await queries.getAdminCatalog(idOf(req)) });
   })
   .post('/:id/publish', publish, async (req, res) => {
     await service.publishCatalog(req, idOf(req));

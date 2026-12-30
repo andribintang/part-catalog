@@ -1,16 +1,12 @@
-import { PHOTO_MAX_MB, adminModelQuerySchema, idParamSchema, publicModelQuerySchema, slugParamSchema } from '@pkh/shared';
+import { adminModelQuerySchema, idParamSchema, publicModelQuerySchema, slugParamSchema } from '@pkh/shared';
 import { type Request, Router } from 'express';
-import multer from 'multer';
 import { requirePermission } from '../../middleware/auth.ts';
 import { AppError } from '../../middleware/errors.ts';
+import { photoUpload } from '../../middleware/photo-upload.ts';
 import { getAdminModel, getPublicModel, listAdminCategories, listAdminModels, listPublicCategories, listPublicModels } from './queries.ts';
 import * as service from './service.ts';
 
 const idOf = (req: Request) => idParamSchema.parse(req.params).id;
-const photoUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: PHOTO_MAX_MB * 1024 * 1024, files: 1, fields: 0 },
-}).single('photo');
 
 const view = requirePermission('models.view');
 const create = requirePermission('models.create');

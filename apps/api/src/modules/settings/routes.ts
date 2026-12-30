@@ -1,12 +1,12 @@
-import { type AdminSettings, type BackupStatus, PHOTO_MAX_MB, settingsPatchSchema } from '@pkh/shared';
+import { type AdminSettings, type BackupStatus, settingsPatchSchema } from '@pkh/shared';
 import { type Request, Router } from 'express';
-import multer from 'multer';
 import { z } from 'zod';
 import { env } from '../../config/env.ts';
 import { sequelize } from '../../database/connection.ts';
 import { enqueue } from '../../jobs/queue.ts';
 import { requirePermission } from '../../middleware/auth.ts';
 import { AppError, notFound } from '../../middleware/errors.ts';
+import { photoUpload } from '../../middleware/photo-upload.ts';
 import { logActivity } from '../../services/activity.ts';
 import { BACKUP_DIR, BACKUP_NAME, listBackups } from '../../services/backups.ts';
 import { iconUrl, logoUrl, removeBrandImage, storeBrandImage } from '../../services/branding.ts';
@@ -71,7 +71,6 @@ async function backupStatus(): Promise<BackupStatus> {
 }
 
 const imageParam = z.object({ name: z.enum(['logo', 'icon']) });
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: PHOTO_MAX_MB * 1024 * 1024, files: 1, fields: 0 } }).single('photo');
 
 export const settingsRoutes = Router()
   .use(['/settings', '/backups'], requirePermission('settings.manage'))
@@ -82,7 +81,7 @@ export const settingsRoutes = Router()
     await updateSettings(req);
     res.json({ data: await adminSettings() });
   })
-  .post('/settings/images/:name', upload, async (req, res) => {
+  .post('/settings/images/:name', photoUpload, async (req, res) => {
     const { name } = imageParam.parse(req.params);
     if (!req.file) throw new AppError(422, 'VALIDATION', 'Pilih gambar terlebih dahulu');
     await changeImage(req, name, req.file.buffer);

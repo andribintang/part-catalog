@@ -3,6 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { makePdf } from '../../apps/api/test/pdf.ts';
 import { ADMIN, E2E_PASSWORD } from './accounts.ts';
 
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 // Judul, teks, dan nomor di sini rekaan khusus tes.
 const PAGES = Array.from({ length: 30 }, (_, i) =>
   i === 24
@@ -66,6 +67,14 @@ test('katalog dari unggah PDF sampai dibaca dan dibagikan', async ({ page, isMob
   await upload.getByLabel('File PDF').setInputFiles({ name: 'uji.pdf', mimeType: 'application/pdf', buffer: makePdf(PAGES) });
   await upload.getByRole('button', { name: 'Unggah' }).click();
   await expect(page.getByText('30 halaman')).toBeVisible({ timeout: 20_000 });
+  // Sampul: halaman pertama PDF, sampai admin mengunggah gambar
+  const cover = page.getByTestId('cover').locator('img');
+  await expect(cover).toHaveAttribute('src', /thumbs\/1\.webp$/);
+  await page.getByLabel('Pilih gambar').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: PNG });
+  await expect(cover).toHaveAttribute('src', /^\/media\/catalogs\//);
+  await page.getByRole('button', { name: 'Hapus gambar' }).click();
+  await page.getByRole('button', { name: 'Ya, hapus gambar' }).click();
+  await expect(cover).toHaveAttribute('src', /thumbs\/1\.webp$/);
   await page.getByRole('link', { name: 'Pratinjau' }).click();
   await expect.poll(() => inkOnPage(page, 1)).toBeGreaterThan(50);
   await page.getByRole('link', { name: 'Kembali' }).click();

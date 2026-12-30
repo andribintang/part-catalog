@@ -8,7 +8,7 @@ import { Card, FormError } from '../../components/ui/surface.tsx';
 import { api } from '../../lib/api.ts';
 
 /** `path` adalah endpoint yang menerima POST (ganti) dan DELETE (hapus). */
-export function PhotoCard({ title, photo, noun = 'foto', path, canEdit, onChanged, children }: { title: string; photo: Photo | string; noun?: string; path: string; canEdit: boolean; onChanged: () => unknown; children: ReactNode }) {
+export function PhotoCard({ title, photo, noun = 'foto', path, canEdit, onChanged, children }: { title: string; photo: Photo | string | boolean; noun?: string; path: string; canEdit: boolean; onChanged: () => unknown; children: ReactNode }) {
   const input = useRef<HTMLInputElement>(null);
   const upload = useMutation({
     mutationFn: (file: File) => {

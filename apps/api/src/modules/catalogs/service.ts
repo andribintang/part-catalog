@@ -10,6 +10,7 @@ import { enqueue } from '../../jobs/queue.ts';
 import { AppError, notFound } from '../../middleware/errors.ts';
 import { logActivity } from '../../services/activity.ts';
 import { looksLikePdf, removeFolder, sha256Of, storeSource, versionFolder } from '../../services/catalog-files.ts';
+import { removeImage, saveImage } from '../../services/images.ts';
 import { isOcrAvailable } from '../../services/run-tool.ts';
 import { uniqueSlug } from '../../services/slug.ts';
 
@@ -93,15 +94,37 @@ export const updateCatalog = (req: Request, id: number) =>
   });
 
 export async function deleteCatalog(req: Request, id: number) {
-  await sequelize.transaction(async (transaction) => {
+  const photo = await sequelize.transaction(async (transaction) => {
     const row = await findCatalog(id, transaction);
     if (row.status === 'published') throw new AppError(409, 'PUBLISHED', 'Batalkan publikasi katalog sebelum menghapusnya');
     await row.update({ currentVersionId: null }, { transaction });
     await CatalogVersion.destroy({ where: { catalogId: id }, transaction });
     await row.destroy({ transaction });
     await logActivity(req, { action: 'catalog.deleted', entityType: 'catalog', entityId: id, before: { title: row.title } }, transaction);
+    return row.photoPath;
   });
   await removeFolder(`catalogs/${id}`);
+  await removeImage(photo);
+}
+
+export async function setCatalogPhoto(req: Request, id: number, file: Buffer | null) {
+  const key = file && (await saveImage('catalogs', file));
+  let previous: string | null;
+  try {
+    previous = await sequelize.transaction(async (transaction) => {
+      const row = await findEditable(req, id, transaction);
+      const old = row.photoPath;
+      await row.update({ photoPath: key }, { transaction });
+      const action = key ? 'catalog.photo_updated' : 'catalog.photo_removed';
+      await logActivity(req, { action, entityType: 'catalog', entityId: id }, transaction);
+      return old;
+    });
+  } catch (error) {
+    await removeImage(key);
+    throw error;
+  }
+  // File lama baru dihapus setelah database pasti memakai yang baru.
+  await removeImage(previous);
 }
 
 export const publishCatalog = (req: Request, id: number) =>
