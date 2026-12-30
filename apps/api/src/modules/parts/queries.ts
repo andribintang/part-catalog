@@ -1,14 +1,17 @@
 import {
   type AdminPart,
   type AdminPartDetail,
+  type MotorUse,
   type PageParts,
   type PartCategory,
   type PartDetail,
   type PartReplacement,
   type PartSummary,
   type PriceHistoryRow,
+  type Years,
   type adminPartQuerySchema,
   isPartNumber,
+  motorUseLabel,
   normalizePartNumber,
   wordsOf,
 } from '@pkh/shared';
@@ -128,7 +131,7 @@ export async function usageOfParts(rows: Pick<PartRow, 'id' | 'partNumber'>[]) {
       return [
         r.id,
         {
-          models: [...new Map(all.flatMap((p) => models.get(p.id) ?? []).map((m) => [m.id, m])).values()].sort((a, b) => a.name.localeCompare(b.name)),
+          models: mergeModels(all.flatMap((p) => models.get(p.id) ?? [])),
           catalogPages,
           replaces: old.map((o) => o.partNumber),
         },
@@ -169,25 +172,51 @@ export const listPartCategories = () =>
      LEFT JOIN spare_parts p ON p.category_id = c.id AND p.is_active GROUP BY c.id ORDER BY c.sort_order, c.name`,
   );
 
+/** Nama varian yang sudah memuat nama modelnya tidak perlu diulang: "All New PCX 150", bukan "PCX 150 All New PCX 150". */
+const useName = (model: string, variant: string | null) =>
+  !variant ? model : variant.toLowerCase().includes(model.toLowerCase()) ? variant : `${model} ${variant}`;
+
+/** Menggabungkan sebutan yang sama. Yang tanpa tahun kalah oleh yang bertahun. */
+function mergeUses(uses: MotorUse[]): MotorUse[] {
+  const unique = [...new Map(uses.map((u) => [motorUseLabel(u), u])).values()];
+  return unique
+    .filter((u) => u.yearStart !== null || !unique.some((o) => o.name === u.name && o.yearStart !== null))
+    .sort((a, b) => (a.yearStart ?? 0) - (b.yearStart ?? 0) || a.name.localeCompare(b.name));
+}
+
 /**
  * Model yang memakai part: dari kecocokan yang disetujui admin, dan dari katalog
- * terbit yang memuat nomornya.
+ * terbit yang memuat nomornya. Tahunnya mengikuti periode katalog, karena itulah yang membuktikan pemakaiannya.
  */
 async function modelsOfParts(partIds: number[]) {
   const result = new Map<number, PartDetail['models']>();
   if (!partIds.length) return result;
-  const rows = await select<{ partId: number; id: number; name: string; slug: string }>(
-    `SELECT DISTINCT u.partId, m.id, m.name, m.slug FROM (
-       SELECT s.spare_part_id AS partId, mv.model_id FROM spare_part_compatibilities s JOIN motorcycle_variants mv ON mv.id = s.variant_id
+  const rows = await select<{ partId: number; id: number; name: string; slug: string; variant: string | null } & Years>(
+    `SELECT DISTINCT u.partId, m.id, m.name, m.slug, u.variant, u.yearStart, u.yearEnd FROM (
+       SELECT s.spare_part_id AS partId, mv.model_id, mv.name AS variant, mv.year_start AS yearStart, mv.year_end AS yearEnd
+       FROM spare_part_compatibilities s JOIN motorcycle_variants mv ON mv.id = s.variant_id
        WHERE s.spare_part_id IN (:partIds) AND mv.is_active
-       UNION SELECT r.spare_part_id, k.model_id FROM catalog_part_refs r JOIN catalog_pages g ON g.id = r.page_id
-       JOIN catalogs k ON k.current_version_id = g.version_id AND k.status = 'published' WHERE r.spare_part_id IN (:partIds)
+       UNION SELECT r.spare_part_id, k.model_id, mv.name, COALESCE(k.period_start, mv.year_start), IF(k.period_start IS NULL, mv.year_end, k.period_end)
+       FROM catalog_part_refs r JOIN catalog_pages g ON g.id = r.page_id
+       JOIN catalogs k ON k.current_version_id = g.version_id AND k.status = 'published'
+       LEFT JOIN catalog_variants cv ON cv.catalog_id = k.id LEFT JOIN motorcycle_variants mv ON mv.id = cv.variant_id AND mv.is_active
+       WHERE r.spare_part_id IN (:partIds)
      ) u JOIN motorcycle_models m ON m.id = u.model_id AND m.is_active
      JOIN motorcycle_categories mc ON mc.id = m.category_id AND mc.is_active ORDER BY m.name`,
     { partIds },
   );
-  for (const { partId, ...model } of rows) result.set(partId, [...(result.get(partId) ?? []), model]);
+  for (const { partId, id, name, slug, variant, yearStart, yearEnd } of rows) {
+    const use = { name: useName(name, variant), yearStart, yearEnd };
+    result.set(partId, [...(result.get(partId) ?? []), { id, name, slug, uses: [use] }]);
+  }
   return result;
+}
+
+/** Satu baris per model, dengan semua varian dan tahunnya. */
+function mergeModels(models: PartDetail['models']): PartDetail['models'] {
+  const byId = new Map<number, PartDetail['models'][number]>();
+  for (const m of models) byId.set(m.id, { ...m, uses: [...(byId.get(m.id)?.uses ?? []), ...m.uses] });
+  return [...byId.values()].map((m) => ({ ...m, uses: mergeUses(m.uses) })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 async function catalogPagesOfParts(partIds: number[]) {

@@ -16,7 +16,7 @@ import { CategoryGrid } from './categories.tsx';
 import { InstallCard } from './install-card.tsx';
 import { ModelBrowser, ModelGrid } from './models.tsx';
 import { NotificationCard } from './notification-card.tsx';
-import { PartRow } from './parts.tsx';
+import { PartRow, motorUses } from './parts.tsx';
 import { useCategories, useLatestCatalogs, useModels, useSearch } from './queries.ts';
 
 const BrowseLink = () => (
@@ -118,7 +118,8 @@ export function CategoryPage() {
 
 const noteOf = (part: PartHit) => {
   const [catalog] = part.catalogPages;
-  const models = part.models.slice(0, 3).map((m) => m.name).join(', ') + (part.models.length > 3 ? ` dan ${part.models.length - 3} lainnya` : '');
+  const uses = motorUses(part.models).map((u) => u.label);
+  const models = uses.slice(0, 3).join(', ') + (uses.length > 3 ? ` dan ${uses.length - 3} lainnya` : '');
   return [part.replaces?.length > 0 && `Pengganti dari ${part.replaces[0]}`, models, catalog && `${catalog.title} hal. ${catalog.pages[0]}`].filter(Boolean).join('. ');
 };
 

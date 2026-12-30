@@ -1,4 +1,4 @@
-import type { SearchResult } from '@pkh/shared';
+import { type SearchResult, motorUseLabel } from '@pkh/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sequelize } from '../src/database/connection.ts';
 import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, MotorcycleVariant, SparePart } from '../src/database/models.ts';
@@ -149,6 +149,40 @@ describe('pencarian global', () => {
       await sequelize.query(`DELETE FROM catalog_variants WHERE variant_id = ${variant.id}`);
       await sequelize.query(`DELETE FROM spare_part_compatibilities WHERE variant_id = ${variant.id}`);
       await variant.destroy();
+    }
+  });
+
+  it('tahun di dalam rentang memilih katalog dan varian tahun itu, dan halaman part menyebutkannya', async () => {
+    const catalog = await Catalog.findByPk(catalogId, { rejectOnEmpty: true });
+    const variant = await MotorcycleVariant.create({ modelId: catalog.modelId, name: 'All New Contoh 125', variantCode: null, yearStart: 2014, yearEnd: null, isActive: true });
+    await MotorcycleModel.update({ yearStart: 2010 }, { where: { id: catalog.modelId } });
+    await catalog.update({ periodStart: 2012, periodEnd: 2014 });
+    const rear = await SparePart.findOne({ where: { partNumber: '06435-UJI-930' }, rejectOnEmpty: true });
+    await sequelize.query(`INSERT INTO spare_part_compatibilities (spare_part_id, variant_id) VALUES (${rear.id}, ${variant.id})`);
+    try {
+      const at = async (year: number) => {
+        const { parts, catalogs, models } = await search(`contoh ${year}`);
+        return [parts.map((p) => p.partNumber).sort(), catalogs.length, models.length];
+      };
+      expect(await at(2013)).toEqual([['06455-UJI-930'], 1, 1]);
+      expect(await at(2014)).toEqual([['06435-UJI-930', '06455-UJI-930'], 1, 1]);
+      expect(await at(2020)).toEqual([['06435-UJI-930'], 0, 1]);
+      expect(await at(2009)).toEqual([[], 0, 0]);
+      expect(await numbers('kampas rem contoh 125 2013')).toEqual(['06455-UJI-930']);
+      // Tahun saja tidak menunjuk motor mana pun.
+      expect(await search('2013')).toMatchObject({ parts: [], models: [], catalogs: [] });
+
+      const uses = async (number: string) => (await client().get(`/api/v1/parts/${number}`).expect(200)).body.data.models;
+      expect(await uses('06455UJI930')).toMatchObject([{ name: 'Contoh 125', uses: [{ name: 'Contoh 125', yearStart: 2012, yearEnd: 2014 }] }]);
+      await sequelize.query(`INSERT INTO spare_part_compatibilities (spare_part_id, variant_id) SELECT id, ${variant.id} FROM spare_parts WHERE part_number = '06455-UJI-930'`);
+      const both = await uses('06455UJI930');
+      expect(both).toHaveLength(1);
+      expect(both[0].uses.map(motorUseLabel)).toEqual(['Contoh 125 (2012–2014)', 'All New Contoh 125 (2014–sekarang)']);
+    } finally {
+      await sequelize.query(`DELETE FROM spare_part_compatibilities WHERE variant_id = ${variant.id}`);
+      await variant.destroy();
+      await MotorcycleModel.update({ yearStart: null }, { where: { id: catalog.modelId } });
+      await catalog.update({ periodStart: null, periodEnd: null });
     }
   });
 

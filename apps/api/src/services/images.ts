@@ -2,11 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Photo } from '@pkh/shared';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import { env } from '../config/env.ts';
 import { AppError } from '../middleware/errors.ts';
 
 const SIZES = { small: 480, large: 1200 } as const;
+/** Batas tiap file, supaya halaman tetap ringan di jaringan HP. */
+const MAX_BYTES = 100 * 1024;
+const QUALITIES = [82, 74, 66, 58, 50];
 const FORMATS = new Set(['jpeg', 'png', 'webp']);
 const ROOT = join(env.STORAGE_DIR, 'images');
 
@@ -14,6 +17,22 @@ const fileOf = (key: string, size: keyof typeof SIZES) => `${key}-${SIZES[size]}
 
 export const photoUrls = (key: string | null): Photo =>
   key ? { small: `/media/${fileOf(key, 'small')}`, large: `/media/${fileOf(key, 'large')}` } : null;
+
+/** Kualitas diturunkan bertahap; gambar yang masih terlalu besar baru dikecilkan ukurannya. */
+async function encode(image: Sharp, longest: number): Promise<Buffer> {
+  const { data, info } = await image
+    .clone()
+    .rotate()
+    .resize({ width: longest, height: longest, fit: 'inside', withoutEnlargement: true })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let size = longest; ; size = Math.round(size * 0.8)) {
+    for (const quality of QUALITIES) {
+      const file = await sharp(data, { raw: info }).resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true }).webp({ quality }).toBuffer();
+      if (file.length <= MAX_BYTES) return file;
+    }
+  }
+}
 
 /**
  * Menyimpan gambar unggahan sebagai WebP. Gambar selalu dikodekan ulang, sehingga
@@ -29,12 +48,7 @@ export async function saveImage(folder: 'models' | 'parts', input: Buffer): Prom
     outputs = await Promise.all(
       (Object.keys(SIZES) as (keyof typeof SIZES)[]).map(async (size): Promise<[string, Buffer]> => [
         fileOf(key, size),
-        await image
-          .clone()
-          .rotate()
-          .resize({ width: SIZES[size], height: SIZES[size], fit: 'inside', withoutEnlargement: true })
-          .webp({ quality: 82 })
-          .toBuffer(),
+        await encode(image, SIZES[size]),
       ]),
     );
   } catch {

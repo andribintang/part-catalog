@@ -1,4 +1,4 @@
-import { type PartSummary, normalizePartNumber, partTitle } from '@pkh/shared';
+import { type PartDetail, type PartSummary, motorUseLabel, normalizePartNumber, partTitle } from '@pkh/shared';
 import { BookOpen, ChevronRight, Download, SearchX, Tag, TriangleAlert } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { CopyButton } from '../../components/copy-button.tsx';
@@ -18,6 +18,10 @@ import { NotFoundPage } from './pages.tsx';
 import { usePart, usePartCategories, usePriceInfo, usePrices } from './queries.ts';
 
 export const partUrl = (partNumber: string) => `/part/${normalizePartNumber(partNumber)}`;
+
+/** Data yang tersimpan untuk offline sebelum pembaruan belum memuat varian. */
+export const motorUses = (models: PartDetail['models']) =>
+  models.flatMap((m) => (m.uses ?? [{ name: m.name, yearStart: null, yearEnd: null }]).map((u) => ({ slug: m.slug, label: motorUseLabel(u) })));
 
 export const DiscontinuedBadge = () => <Badge tone="warning"><span className="font-sans tracking-normal">Discontinue</span></Badge>;
 
@@ -196,8 +200,8 @@ export function PartPage() {
         <section>
           <h2 className="mb-3 text-xl font-bold tracking-tight">Dipakai pada motor</h2>
           <ul className="flex flex-wrap gap-2">
-            {p.models.map((m) => (
-              <li key={m.id}><Link to={`/motor/${m.slug}`} className={buttonClass('secondary')}>{m.name}</Link></li>
+            {motorUses(p.models).map((u) => (
+              <li key={u.label}><Link to={`/motor/${u.slug}`} className={buttonClass('secondary')}>{u.label}</Link></li>
             ))}
           </ul>
         </section>
