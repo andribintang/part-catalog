@@ -14,7 +14,7 @@ import { notFound } from '../../middleware/errors.ts';
 import { select } from '../../services/db.ts';
 import { offsetOf, pageMeta } from '../../services/pagination.ts';
 import { todayWib } from '../../services/wib.ts';
-import { type PartRow, partFilter, presentPart } from '../parts/queries.ts';
+import { type PartRow, partFilter, presentParts } from '../parts/queries.ts';
 import { countComparison } from './comparison.ts';
 import { NEWEST_FIRST } from './current-prices.ts';
 
@@ -48,12 +48,12 @@ export async function listPublicPrices(query: z.infer<typeof publicPriceQuerySch
   const [rows, [count]] = await Promise.all([
     select<PartRow>(
       `SELECT p.id, p.part_number AS partNumber, p.name, p.image_path AS imagePath, c.id AS categoryId, c.name AS categoryName,
-         ${price} AS het, l.effective_from AS effectiveFrom, l.period, p.is_discontinued AS isDiscontinued ${from} ORDER BY ${sortOf(price)[query.sort]} LIMIT :limit OFFSET :offset`,
+         ${price} AS het, l.effective_from AS effectiveFrom, l.period, p.is_discontinued AS isDiscontinued, p.superseded_by_id AS supersededById ${from} ORDER BY ${sortOf(price)[query.sort]} LIMIT :limit OFFSET :offset`,
       { ...values, ...offsetOf(query) },
     ),
     select<{ total: number }>(`SELECT COUNT(*) AS total ${from}`, values),
   ]);
-  return { data: rows.map(presentPart), meta: pageMeta(query, count!.total) };
+  return { data: await presentParts(rows), meta: pageMeta(query, count!.total) };
 }
 
 export async function getPriceInfo(): Promise<PriceInfo> {

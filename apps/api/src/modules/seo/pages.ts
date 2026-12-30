@@ -1,4 +1,4 @@
-import { type CatalogSummary, normalizePartNumber, slugParamSchema } from '@pkh/shared';
+import { type CatalogSummary, normalizePartNumber, partTitle, slugParamSchema } from '@pkh/shared';
 import { AppError } from '../../middleware/errors.ts';
 import { getPublicCatalog, listPublicCatalogs } from '../catalogs/queries.ts';
 import { getPublicModel, listPublicCategories, listPublicModels } from '../motorcycles/queries.ts';
@@ -96,12 +96,14 @@ const PAGES: Record<string, Resolver> = {
   'part/:': async (param) => {
     const p = await getPublicPart(normalizePartNumber(param));
     const path = `/part/${normalizePartNumber(p.partNumber)}`;
+    // Nama yang berisi nomor pengganti bukan nama part.
+    const name = partTitle(p) === p.name ? `${p.name}, ` : '';
     const models = p.models.slice(0, 4).map((m) => m.name).join(', ');
     return {
       status: 200,
-      title: `${p.partNumber} ${p.name}`,
+      title: `${p.partNumber} ${partTitle(p)}`,
       // Tanpa angka harga: WhatsApp dan mesin pencari menyimpan teks ini, jadi harga lama bisa terus beredar.
-      description: `Harga HET terbaru ${p.name}, Part Number ${p.partNumber}${models && `, untuk ${models}`}.`,
+      description: `Harga HET terbaru ${name}Part Number ${p.partNumber}${models && `, untuk ${models}`}.`,
       canonical: path,
       image: p.photo && p.photo.large.replace('/media/', '/og/foto/').replace(/-\d+\.webp$/, '.jpg'),
       breadcrumbs: [HOME, { name: 'Daftar harga', path: '/harga' }, { name: p.partNumber, path }],

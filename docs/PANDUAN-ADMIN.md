@@ -54,6 +54,8 @@ Harga tidak diisi di sini, melainkan lewat **Daftar harga**. Di menu ini Anda bi
 
 **Discontinue.** Label ini berasal dari kolom status di file harga, dan ikut berubah saat daftar harga dipublikasikan. Bila file bulan berikutnya tidak memiliki kolom status, label terakhir tetap dipakai. Pilih saringan Status **Discontinue** untuk melihat semuanya.
 
+**Nomor pengganti.** Pada part Discontinue, file harga resmi kadang menulis nomor penggantinya di kolom nama. Bila nomor itu terdaftar, pengunjung otomatis diarahkan ke sana. Bila keliru, isi **Digantikan oleh Part Number** pada part itu; isian Anda yang dipakai.
+
 **Istilah pencarian.** Nama part resmi berbahasa Inggris, sedangkan pelanggan mengetik "kampas rem" atau "aki". Daftar ini menghubungkan keduanya. Tambahkan istilah yang sering dicari tetapi tidak ditemukan, lalu pilih **Coba** untuk melihat hasilnya. Tulis padanannya persis seperti di nama part, termasuk singkatannya; pisahkan dengan koma.
 
 ## Statistik

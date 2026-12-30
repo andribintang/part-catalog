@@ -87,10 +87,10 @@ test('istilah Indonesia dan label Discontinue', async ({ page }, info) => {
   await page.getByLabel('Pilih file harga').setInputFiles({
     name: 'harga.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    buffer: makeXlsx([['Part Number', 'Part Name', 'HET', 'Status Aktif'], [number, `ZWEIG${code} CONTOH`, 7000, 'Discontinue']]),
+    buffer: makeXlsx([['Part Number', 'Part Name', 'HET', 'Status Aktif'], [number, `ZWEIG${code} CONTOH`, 7000, 'Discontinue'], [`UJI-S${code}-B01`, number, 5000, 'Discontinue']]),
   });
-  await page.getByRole('button', { name: /Masukkan 1 harga ke draft/ }).click({ timeout: 15_000 });
-  await page.getByRole('button', { name: /^Part baru 1/ }).waitFor({ timeout: 15_000 });
+  await page.getByRole('button', { name: /Masukkan 2 harga ke draft/ }).click({ timeout: 15_000 });
+  await page.getByRole('button', { name: /^Part baru 2/ }).waitFor({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Publikasikan harga' }).click();
   await page.getByRole('button', { name: 'Batalkan publikasi' }).waitFor();
 
@@ -108,8 +108,12 @@ test('istilah Indonesia dan label Discontinue', async ({ page }, info) => {
   await expect(row).toContainText('Discontinue');
   await row.click();
   await expect(page.getByText('part ini tidak diproduksi lagi')).toBeVisible();
+  await page.goto(`/part/UJI-S${code}-B01`);
+  await expect(page.getByRole('heading', { name: `Digantikan oleh ${number}` })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+  await page.getByRole('link', { name: /Nomor pengganti/ }).click();
+  await expect(page.getByRole('heading', { name: `ZWEIG${code} CONTOH` })).toBeVisible();
 
   await page.goto('/admin/part/istilah');
   await page.getByLabel('Cari istilah').fill(term);

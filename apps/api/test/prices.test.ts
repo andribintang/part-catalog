@@ -6,6 +6,7 @@ import { handlers } from '../src/jobs/handlers.ts';
 import { processNextJob } from '../src/jobs/queue.ts';
 import { refreshPrices } from '../src/modules/prices/current-prices.ts';
 import { parseHet, parsePartNumber } from '../src/modules/prices/parse.ts';
+import { describePage } from '../src/modules/seo/pages.ts';
 import { todayWib } from '../src/services/wib.ts';
 import { client, loginAs, makeUser, resetUsers } from './helpers.ts';
 import { makeXlsx } from './xlsx.ts';
@@ -146,6 +147,29 @@ describe('impor', () => {
     expect(await statusOf('UJI000A02')).toBe(true);
   });
 
+  it('nomor di kolom nama part Discontinue menjadi tautan pengganti sampai nomor terbaru', async () => {
+    const agent = await as('super_admin');
+    const { id } = await add(agent);
+    const batch = await upload(agent, id, Buffer.from(['Part Number;Part Name;HET;Status', 'UJI00001;UJI00002;100;Discontinue', 'UJI00002;UJI-00003;100;Discontinue', 'UJI00003;PAD BARU;100;Aktif',
+      'UJI00004;UJI00005;100;Discontinue', 'UJI00005;UJI00004;100;Discontinue', 'UJI00006;UJI99999;100;Discontinue', 'UJI00007;UJI00003;100;Aktif', 'UJI00008;UJI00008;100;Discontinue'].join('\n')));
+    await agent.post(`${IMPORTS}/${batch.id}/commit`).send({}).expect(200);
+    await runJobs();
+    await agent.post(`${LISTS}/${id}/publish`).expect(200);
+    const of = async (n: number) => (await client().get(`/api/v1/parts/UJI0000${n}`)).body.data.replacements.map((r: { partNumber: string }) => r.partNumber);
+    expect(await of(1)).toEqual(['UJI00002', 'UJI00003']);
+    // Saling menunjuk berhenti, nomor tak terdaftar dan part aktif tidak ditautkan.
+    expect([await of(4), await of(5), await of(6), await of(7), await of(8)]).toEqual([['UJI00005'], ['UJI00004'], [], [], []]);
+    const row = (await client().get('/api/v1/search?q=UJI00001')).body.data.parts[0];
+    expect(row.replacements.at(-1)).toEqual({ partNumber: 'UJI00003', name: 'PAD BARU', isDiscontinued: false });
+    expect((await client().get('/api/v1/prices?q=UJI00001')).body.data[0].replacements).toHaveLength(2);
+    expect((await describePage('/part/UJI00001', new URLSearchParams())).title).toBe('UJI00001 Digantikan oleh UJI00003');
+
+    // Pilihan admin mengalahkan isi file.
+    const part = (await agent.get('/api/v1/admin/parts?q=UJI00001')).body.data[0];
+    await agent.patch(`/api/v1/admin/parts/${part.id}`).send({ supersededBy: 'UJI00007' }).expect(200);
+    expect(await of(1)).toEqual(['UJI00007']);
+  });
+
   it('meminta pemetaan kolom bila judulnya tidak dikenal, lalu mengingatnya bulan berikutnya', async () => {
     const agent = await as('price_admin');
     const { id } = await add(agent);
@@ -267,7 +291,7 @@ describe('part, unduhan, dan hak akses', () => {
     expect((await post({ partNumber: 'UJI 000 B01', name: 'LAIN' })).status).toBe(409);
     await post({ partNumber: 'UJI-000-B02', name: 'BARU' }).expect(201);
     await agent.patch(`/api/v1/admin/parts/${old.id}`).send({ supersededBy: 'UJI000B02' }).expect(200);
-    expect((await client().get('/api/v1/parts/uji000b01')).body.data.supersededBy).toEqual({ partNumber: 'UJI-000-B02', name: 'BARU' });
+    expect((await client().get('/api/v1/parts/uji000b01')).body.data.replacements).toEqual([{ partNumber: 'UJI-000-B02', name: 'BARU', isDiscontinued: false }]);
     await agent.delete(`/api/v1/admin/parts/${old.id}`).expect(204);
     await agent.post('/api/v1/admin/part-categories').send({ name: 'Rem' }).expect(201);
     expect((await agent.post('/api/v1/admin/part-categories').send({ name: 'rem' })).status).toBe(409);

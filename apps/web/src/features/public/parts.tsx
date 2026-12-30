@@ -1,4 +1,4 @@
-import { type PartSummary, normalizePartNumber } from '@pkh/shared';
+import { type PartSummary, normalizePartNumber, partTitle } from '@pkh/shared';
 import { BookOpen, ChevronRight, Download, SearchX, Tag, TriangleAlert } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { CopyButton } from '../../components/copy-button.tsx';
@@ -28,7 +28,7 @@ export const PartRow = ({ part, note }: { part: PartSummary; note?: string | und
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-sm font-semibold tracking-tight">
         {part.partNumber} {part.isDiscontinued && <DiscontinuedBadge />}
       </span>
-      <span className="mt-0.5 block break-words">{part.name}</span>
+      <span className="mt-0.5 block break-words">{partTitle(part)}</span>
       {(note || part.category) && <span className="mt-0.5 line-clamp-1 text-sm text-muted">{note || part.category!.name}</span>}
     </span>
     <span className="shrink-0 text-right">
@@ -39,7 +39,7 @@ export const PartRow = ({ part, note }: { part: PartSummary; note?: string | und
   </Link>
 );
 
-const partItem = (p: PartSummary): LibraryItem => ({ kind: 'part', url: partUrl(p.partNumber), title: p.name, detail: p.partNumber });
+const partItem = (p: PartSummary): LibraryItem => ({ kind: 'part', url: partUrl(p.partNumber), title: partTitle(p), detail: p.partNumber });
 
 export function PricesPage() {
   useTitle('Daftar harga');
@@ -117,7 +117,7 @@ export function PricesPage() {
 export function PartPage() {
   const { partNumber = '' } = useParams();
   const { data: p, error, refetch } = usePart(partNumber);
-  useTitle(p ? `${p.partNumber} ${p.name}` : undefined);
+  useTitle(p ? `${p.partNumber} ${partTitle(p)}` : undefined);
   const item = p && partItem(p);
   useRecent(item);
   if (error && !p) {
@@ -125,12 +125,13 @@ export function PartPage() {
     return <ErrorState error={error} onRetry={() => void refetch()} />;
   }
   if (!p) return <Skeleton className="h-96" />;
+  const newest = p.replacements?.at(-1);
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <div className="flex flex-col gap-6 sm:flex-row">
         {p.photo && <PartPhoto photo={p.photo} name={p.name} size="large" className="aspect-square w-full rounded-2xl sm:w-64" />}
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold tracking-tight break-words">{p.name}</h1>
+          <h1 className="text-2xl font-bold tracking-tight break-words">{partTitle(p)}</h1>
           <p className="mt-1 flex items-center gap-1">
             <span className="font-mono text-lg">{p.partNumber}</span>
             <CopyButton text={p.partNumber} label="Salin Part Number" />
@@ -151,22 +152,29 @@ export function PartPage() {
         </div>
       </div>
 
-      {p.isDiscontinued && (
-        <div className="flex items-start gap-3 rounded-2xl bg-amber-50 p-4 text-amber-950">
-          <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
-          <p>
-            <strong className="font-semibold">Discontinue.</strong> Menurut daftar harga, part ini tidak diproduksi lagi. Tanyakan sisa stoknya ke dealer sebelum memesan.
-          </p>
+      {(p.isDiscontinued || newest) && (
+        <div className="rounded-2xl bg-amber-50 p-4 text-amber-950">
+          <div className="flex items-start gap-3">
+            <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
+            <p>
+              {p.isDiscontinued && <><strong className="font-semibold">Discontinue.</strong> Menurut daftar harga, part ini tidak diproduksi lagi. </>}
+              {newest ? 'Gunakan nomor penggantinya, dan pastikan kecocokannya ke dealer.' : 'Tanyakan sisa stoknya ke dealer sebelum memesan.'}
+            </p>
+          </div>
+          {newest && (
+            <Link to={partUrl(newest.partNumber)} className="mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-amber-200 bg-white px-4 py-3 hover:border-amber-400">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm text-muted">Nomor pengganti</span>
+                <span className="flex flex-wrap items-center gap-2 font-mono font-semibold">{newest.partNumber} {newest.isDiscontinued && <DiscontinuedBadge />}</span>
+                <span className="block break-words text-ink">{newest.name}</span>
+              </span>
+              <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
+            </Link>
+          )}
+          {p.replacements?.length > 1 && (
+            <p className="mt-3 text-sm">Urutan nomor: <span className="font-mono">{[p, ...p.replacements].map((r) => r.partNumber).join(' → ')}</span></p>
+          )}
         </div>
-      )}
-
-      {p.supersededBy && (
-        <Link to={partUrl(p.supersededBy.partNumber)} className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 text-amber-950 hover:bg-amber-100">
-          <TriangleAlert className="size-5 shrink-0" aria-hidden />
-          <span>
-            Part ini sudah digantikan oleh <span className="font-mono font-semibold">{p.supersededBy.partNumber}</span> {p.supersededBy.name}
-          </span>
-        </Link>
       )}
 
       {p.models.length > 0 && (

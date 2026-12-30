@@ -4,7 +4,7 @@ import { select } from '../../services/db.ts';
 import { offsetOf, pageMeta } from '../../services/pagination.ts';
 import { findPublicCatalogs } from '../catalogs/queries.ts';
 import { findPublicModels } from '../motorcycles/queries.ts';
-import { PART_COLUMNS, PART_FROM, type PartRow, catalogPagesOfParts, modelsOfParts, presentPart } from '../parts/queries.ts';
+import { PART_COLUMNS, PART_FROM, type PartRow, catalogPagesOfParts, modelsOfParts, presentParts } from '../parts/queries.ts';
 import { type Unit, loadSynonyms, startPattern, toUnits, unitConditions } from './synonyms.ts';
 import { correctWords } from './words.ts';
 
@@ -114,14 +114,15 @@ export async function search(query: z.infer<typeof searchQuerySchema>): Promise<
   }
 
   const ids = parts.rows.map((r) => r.id);
-  const [partModels, pages, foundModels, catalogs] = await Promise.all([
+  const [found, partModels, pages, foundModels, catalogs] = await Promise.all([
+    presentParts(parts.rows),
     modelsOfParts(ids),
     catalogPagesOfParts(ids),
     query.page === 1 && models.all && tokens.length ? findPublicModels(models.ids.slice(0, TOP)) : [],
     query.page === 1 && tokens.length ? findPublicCatalogs(tokens, TOP) : [],
   ]);
   return {
-    parts: parts.rows.map((r) => ({ ...presentPart(r), models: partModels.get(r.id) ?? [], catalogPages: pages.get(r.id) ?? [] })),
+    parts: found.map((p) => ({ ...p, models: partModels.get(p.id) ?? [], catalogPages: pages.get(p.id) ?? [] })),
     meta: pageMeta(query, parts.total),
     models: foundModels,
     catalogs,
