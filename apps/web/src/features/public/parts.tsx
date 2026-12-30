@@ -1,5 +1,6 @@
 import { type PartDetail, type PartSummary, motorUseLabel, normalizePartNumber, partTitle } from '@pkh/shared';
 import { BookOpen, ChevronRight, Download, SearchX, Tag, TriangleAlert } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router';
 import { CopyButton } from '../../components/copy-button.tsx';
 import { PartPhoto } from '../../components/part-photo.tsx';
@@ -55,7 +56,13 @@ export function PricesPage() {
   const { data: info } = usePriceInfo();
   const { data: categories } = usePartCategories();
   const { data, error, refetch } = usePrices(query);
-  const filtered = params.has('q') || params.has('category') || params.has('period');
+  // Tidak memakai `checked`: URL berubah sesaat setelah diketuk, dan centangnya akan sempat kembali kosong.
+  const hide = useRef<HTMLInputElement>(null);
+  const hidden = get('hideDiscontinued') === '1';
+  useEffect(() => {
+    if (hide.current) hide.current.checked = hidden;
+  }, [hidden]);
+  const filtered = params.has('q') || params.has('category') || params.has('period') || params.has('catalog') || params.has('hideDiscontinued');
   if (info && !info.periods.length && !filtered) {
     return (
       <>
@@ -69,7 +76,10 @@ export function PricesPage() {
       <PageHeader
         title="Daftar harga"
         description={
-          info?.effectiveFrom && info.updatedAt
+          !info ? (
+            // Menahan tempat selama dimuat, supaya isian di bawahnya tidak bergeser saat akan diketuk.
+            <span className="invisible" aria-hidden>Harga Eceran Tertinggi (HET), berlaku mulai 1 Desember 2025. Diperbarui 1 Desember 2025.</span>
+          ) : info.effectiveFrom && info.updatedAt
             ? `Harga Eceran Tertinggi (HET), berlaku mulai ${formatDate(info.effectiveFrom)}. Diperbarui ${formatDate(info.updatedAt)}.`
             : 'Harga Eceran Tertinggi (HET) spare part Honda.'
         }
@@ -81,16 +91,22 @@ export function PricesPage() {
           )
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-[2fr_1fr_1fr_1fr]">
-        <div className="col-span-2 md:col-span-1">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-[1.4fr_1.4fr_1fr_1fr_1fr]">
+        <div className="col-span-2 lg:col-span-1">
           <TextField label="Part Number atau nama" type="search" maxLength={100} value={get('q')} onChange={(e) => change('q', e.target.value)} />
         </div>
-        {!!categories?.length && (
-          <SelectField label="Kategori" value={get('category')} onChange={(e) => change('category', e.target.value)}>
-            <option value="">Semua</option>
-            {categories.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}
+        {/* Selalu ada walau pilihannya belum dimuat, supaya isian lain tidak bergeser saat akan diketuk. */}
+        <div className="col-span-2 md:col-span-1">
+          <SelectField label="Model" value={get('catalog')} onChange={(e) => change('catalog', e.target.value)}>
+            <option value="">Semua model</option>
+            {/* Info harga yang tersimpan untuk offline sebelum pembaruan belum memuat daftar katalog. */}
+            {info?.catalogs?.map((c) => <option key={c.slug} value={c.slug}>{motorUseLabel(c)}</option>)}
           </SelectField>
-        )}
+        </div>
+        <SelectField label="Kategori" value={get('category')} onChange={(e) => change('category', e.target.value)}>
+          <option value="">Semua</option>
+          {categories?.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}
+        </SelectField>
         <SelectField label="Periode" value={get('period')} onChange={(e) => change('period', e.target.value)}>
           <option value="">Harga terkini</option>
           {info?.periods.map((p) => <option key={p} value={p}>{formatPeriod(p)}</option>)}
@@ -101,6 +117,10 @@ export function PricesPage() {
           <option value="het">Harga terendah</option>
           <option value="-het">Harga tertinggi</option>
         </SelectField>
+        <label className="flex min-h-11 items-center gap-3 self-end text-sm font-medium md:col-span-full md:justify-self-start">
+          <input ref={hide} type="checkbox" onChange={(e) => change('hideDiscontinued', e.target.checked ? '1' : '')} className="size-5 shrink-0 accent-brand-600" />
+          Sembunyikan part discontinue
+        </label>
       </div>
       {error && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
@@ -116,7 +136,7 @@ export function PricesPage() {
           <Pagination meta={data.meta} onPage={(p) => change('page', String(p))} />
         </>
       ) : (
-        <EmptyState icon={SearchX} title="Part tidak ditemukan">Periksa penulisan Part Number, atau coba satu kata dari nama part.</EmptyState>
+        <EmptyState icon={SearchX} title="Part tidak ditemukan">Periksa penulisan Part Number, coba satu kata dari nama part, atau longgarkan filternya.</EmptyState>
       )}
     </>
   );

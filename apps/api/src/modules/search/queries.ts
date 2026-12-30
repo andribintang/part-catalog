@@ -4,7 +4,7 @@ import { select } from '../../services/db.ts';
 import { offsetOf, pageMeta } from '../../services/pagination.ts';
 import { findPublicCatalogs } from '../catalogs/queries.ts';
 import { findPublicModels } from '../motorcycles/queries.ts';
-import { PART_COLUMNS, PART_FROM, type PartRow, presentParts, successorsIn, usageOfParts } from '../parts/queries.ts';
+import { PART_COLUMNS, PART_FROM, type PartRow, partsOfMotor, presentParts, usageOfParts } from '../parts/queries.ts';
 import { type Unit, loadSynonyms, startPattern, toUnits, unitConditions } from './synonyms.ts';
 import { correctWords } from './words.ts';
 
@@ -60,11 +60,6 @@ function matchTargets(targets: Target[], tokens: string[]) {
   return { found, models: [...new Set(found.map((t) => t.modelId))], covered, byYear, all: best === tokens.length };
 }
 
-const PARTS_OF_TARGETS = `SELECT s.spare_part_id AS id FROM spare_part_compatibilities s JOIN motorcycle_variants mv ON mv.id = s.variant_id
-    WHERE mv.is_active AND (mv.model_id IN (:models) OR mv.id IN (:variants))
-  UNION SELECT r.spare_part_id FROM catalog_part_refs r JOIN catalog_pages g ON g.id = r.page_id
-  JOIN catalogs k ON k.current_version_id = g.version_id AND k.status = 'published' WHERE k.model_id IN (:models) OR k.id IN (:catalogs)`;
-
 /**
  * Tiap kata harus cocok dengan nama, kategori, atau nomor part. Kata yang menunjuk motor
  * ("kampas vario 125") boleh juga dipenuhi oleh part yang dipakai motor itu, atau penggantinya.
@@ -76,17 +71,14 @@ async function partCondition(units: Unit[], targets: ReturnType<typeof matchTarg
   const rest = conditions.filter((_, i) => !covered[i]);
   const ofTarget = conditions.filter((_, i) => covered[i]);
   if (!ofTarget.length) return { sql: rest.join(' AND ') || 'FALSE', values };
-  // Daftar kosong bukan SQL yang sah; 0 tidak pernah menjadi ID.
-  const ids = {
+  const ofMotor = await partsOfMotor({
     // Bila tahun disebut, hanya varian dan katalog tahun itu yang dipakai, bukan semua katalog modelnya.
-    models: [0, ...(targets.byYear ? [] : targets.found.filter((t) => !t.variantId && !t.catalogId).map((t) => t.modelId))],
-    variants: [0, ...targets.found.flatMap((t) => t.variantId ?? [])],
-    catalogs: [0, ...targets.found.flatMap((t) => t.catalogId ?? [])],
-  };
-  const successors = [0, ...(await successorsIn(PARTS_OF_TARGETS, ids))];
-  // Tabel turunan membuat MySQL menghitung daftarnya sekali; UNION langsung di dalam IN diulang untuk setiap part.
-  rest.push(`((${ofTarget.join(' AND ')}) OR p.id IN (SELECT u.id FROM (${PARTS_OF_TARGETS}) u) OR p.id IN (:successors))`);
-  return { sql: rest.join(' AND '), values: { ...values, ...ids, successors } };
+    models: targets.byYear ? [] : targets.found.filter((t) => !t.variantId && !t.catalogId).map((t) => t.modelId),
+    variants: targets.found.flatMap((t) => t.variantId ?? []),
+    catalogs: targets.found.flatMap((t) => t.catalogId ?? []),
+  });
+  rest.push(`((${ofTarget.join(' AND ')}) OR ${ofMotor.sql})`);
+  return { sql: rest.join(' AND '), values: { ...values, ...ofMotor.values } };
 }
 
 async function findParts(query: z.infer<typeof searchQuerySchema>, condition: string, values: Record<string, unknown>, order: string) {

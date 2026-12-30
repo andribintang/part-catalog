@@ -1,7 +1,7 @@
 import { type SearchResult, motorUseLabel } from '@pkh/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sequelize } from '../src/database/connection.ts';
-import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, MotorcycleVariant, SparePart } from '../src/database/models.ts';
+import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, MotorcycleVariant, PriceList, SparePart } from '../src/database/models.ts';
 import { matchParts } from '../src/jobs/match-parts.ts';
 import { typoDistance } from '../src/modules/search/words.ts';
 import { findPartNumbers } from '../src/services/find-part-numbers.ts';
@@ -130,6 +130,41 @@ describe('pencarian global', () => {
     expect(byModel.models.map((m) => m.name)).toEqual(['Contoh 125', 'Contoh 150']);
     expect(byModel.catalogs.map((c) => c.slug)).toEqual(['buku-uji']);
     expect((await search('rahasia')).models).toEqual([]);
+  });
+
+  it('daftar harga bisa disaring menurut katalog dan menyembunyikan part discontinue', async () => {
+    const id = async (partNumber: string) => (await SparePart.findOne({ where: { partNumber }, rejectOnEmpty: true })).id;
+    const [front, rear, cable] = [await id('06455-UJI-930'), await id('06435-UJI-930'), await id('17910-UJ0-900')];
+    const list = await PriceList.create({ name: 'Uji', period: '2025-01', effectiveFrom: '2025-01-01', scope: 'full', status: 'published', publishedAt: new Date() });
+    await sequelize.query('INSERT INTO price_list_items (price_list_id, spare_part_id, het, name_snapshot) VALUES ?', { replacements: [[front, rear, cable].map((p) => [list.id, p, 1000, 'x'])] });
+    await sequelize.query(`UPDATE spare_parts SET current_price_list_id = ${list.id}, current_het = 1000, current_het_from = '2025-01-01' WHERE id IN (${front}, ${rear}, ${cable})`);
+    const prices = async (query: object) => {
+      const { data, meta } = (await client().get('/api/v1/prices').query(query).expect(200)).body;
+      expect(meta.total).toBe(data.length);
+      return data.map((p: { partNumber: string }) => p.partNumber).sort();
+    };
+    try {
+      const { catalogs } = (await client().get('/api/v1/prices/info').expect(200)).body.data;
+      expect(catalogs).toEqual([{ slug: 'buku-uji', name: 'Buku Suku Cadang', yearStart: null, yearEnd: null }]);
+      expect(await prices({})).toHaveLength(3);
+      expect(await prices({ catalog: 'buku-uji' })).toEqual(['06455-UJI-930']);
+      expect(await prices({ catalog: 'buku-uji', period: '2025-01', q: 'pad' })).toEqual(['06455-UJI-930']);
+      expect(await prices({ catalog: 'tidak-ada' })).toEqual([]);
+
+      // Nomor lama di katalog sudah berhenti: penggantinya ikut tampil, dan tetap tampil saat yang discontinue disembunyikan.
+      await sequelize.query(`UPDATE spare_parts SET is_discontinued = 1, superseded_by_id = ${rear} WHERE id = ${front}`);
+      expect(await prices({ catalog: 'buku-uji' })).toEqual(['06435-UJI-930', '06455-UJI-930']);
+      expect(await prices({ catalog: 'buku-uji', hideDiscontinued: 1 })).toEqual(['06435-UJI-930']);
+      expect(await prices({ hideDiscontinued: 1, period: '2025-01' })).toEqual(['06435-UJI-930', '17910-UJ0-900']);
+      await Catalog.update({ status: 'draft' }, { where: { id: catalogId } });
+      expect(await prices({ catalog: 'buku-uji' })).toEqual([]);
+      expect((await client().get('/api/v1/prices/info')).body.data.catalogs).toEqual([]);
+    } finally {
+      await Catalog.update({ status: 'published' }, { where: { id: catalogId } });
+      await sequelize.query('UPDATE spare_parts SET is_discontinued = 0, superseded_by_id = NULL, current_price_list_id = NULL, current_het = NULL, current_het_from = NULL');
+      await sequelize.query('DELETE FROM price_list_items');
+      await list.destroy();
+    }
   });
 
   it('varian dan judul katalog ikut dikenali tanpa mencampur tipe lain', async () => {

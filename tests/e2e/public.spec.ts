@@ -1,5 +1,13 @@
 import { type Page, expect, test } from '@playwright/test';
 
+test('tulisan di kotak pencarian header terbaca', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Di HP pencarian ada di halaman Cari');
+  await page.goto('/harga');
+  const box = page.getByRole('searchbox', { name: /^Cari Part Number/ });
+  await box.fill('kampas');
+  expect(await box.evaluate((e) => getComputedStyle(e).color)).toBe(await page.locator('body').evaluate((e) => getComputedStyle(e).color));
+});
+
 const PAGES = ['/', '/katalog', '/katalog/matic', '/cari?q=kampas', '/harga', '/tersimpan', '/tentang', '/tidak-ada', '/admin/login'];
 
 const waitForServiceWorker = (page: Page) =>

@@ -227,11 +227,13 @@ export interface PartReplacement {
   isDiscontinued: boolean;
 }
 export type PriceRow = PartSummary;
+export type CatalogChoice = MotorUse & { slug: string };
 export interface PriceInfo {
   periods: string[];
   effectiveFrom: string | null;
   updatedAt: string | null;
   allowExport: boolean;
+  catalogs: CatalogChoice[];
 }
 export type PartDetail = PartSummary & {
   /** Termasuk motor dan katalog yang masih memakai nomor lamanya. */

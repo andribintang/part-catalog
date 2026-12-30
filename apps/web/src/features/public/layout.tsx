@@ -45,7 +45,7 @@ export function PublicLayout() {
       <OfflineBanner />
       <header className="sticky top-0 z-20 bg-carbon text-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
-          <Link to="/" aria-label={`${appName}, beranda`} className="rounded-lg">
+          <Link to="/" aria-label={`${appName}, beranda`} className="shrink-0 rounded-lg">
             <Logo dark />
           </Link>
           <nav aria-label="Menu utama" className="hidden gap-1 md:flex">

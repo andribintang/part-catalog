@@ -1,6 +1,7 @@
 import {
   type AdminCatalog,
   type AdminCatalogDetail,
+  type CatalogChoice,
   type CatalogDetail,
   type CatalogSpots,
   type CatalogSummary,
@@ -114,6 +115,19 @@ export async function findPublicCatalogs(words: string[], limit: number) {
       { limit, ...Object.fromEntries(words.flatMap((w, i) => [[`word${i}`, likePattern(w)], [`year${i}`, Number(w) || 0]])) },
     )
   ).map(publicSummary);
+}
+
+/** Pilihan motor untuk menyaring harga: satu per katalog terbit, karena katalog membedakan tahunnya. */
+export const listCatalogChoices = () =>
+  select<CatalogChoice>(`SELECT k.slug, k.title AS name, k.period_start AS yearStart, k.period_end AS yearEnd ${FROM} WHERE ${PUBLIC} ORDER BY k.title, k.period_start, k.id`);
+
+/** Katalog terbit beserta varian yang dicakupnya. */
+export async function findCatalogTarget(slug: string) {
+  const rows = await select<{ id: number; variantId: number | null }>(
+    `SELECT k.id, cv.variant_id AS variantId ${FROM} LEFT JOIN catalog_variants cv ON cv.catalog_id = k.id WHERE ${PUBLIC} AND k.slug = :slug`,
+    { slug },
+  );
+  return { models: [], catalogs: rows.slice(0, 1).map((r) => r.id), variants: rows.flatMap((r) => r.variantId ?? []) };
 }
 
 async function findPublic(slug: string) {
