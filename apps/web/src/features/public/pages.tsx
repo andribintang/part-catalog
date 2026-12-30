@@ -119,7 +119,7 @@ export function CategoryPage() {
 const noteOf = (part: PartHit) => {
   const [catalog] = part.catalogPages;
   const models = part.models.slice(0, 3).map((m) => m.name).join(', ') + (part.models.length > 3 ? ` dan ${part.models.length - 3} lainnya` : '');
-  return [models, catalog && `${catalog.title} hal. ${catalog.pages[0]}`].filter(Boolean).join('. ');
+  return [part.replaces?.length > 0 && `Pengganti dari ${part.replaces[0]}`, models, catalog && `${catalog.title} hal. ${catalog.pages[0]}`].filter(Boolean).join('. ');
 };
 
 function SearchResults({ q }: { q: string }) {

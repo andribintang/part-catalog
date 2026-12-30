@@ -135,6 +135,8 @@ export interface ViewerDocument {
   thumbUrl: string;
   /** Alamat API pencarian teks, tanpa prefix /api/v1. */
   searchPath: string;
+  /** Alamat API part per halaman, `{page}` diganti nomor halaman. Belum ada di katalog yang disimpan offline oleh versi lama. */
+  partsPath?: string;
   pageCount: number;
   fileSize: number;
   textStatus: TextStatus;
@@ -213,9 +215,19 @@ export interface PriceInfo {
   allowExport: boolean;
 }
 export type PartDetail = PartSummary & {
+  /** Termasuk motor dan katalog yang masih memakai nomor lamanya. */
   models: { id: number; name: string; slug: string }[];
-  catalogPages: { title: string; slug: string; pages: number[] }[];
+  /** `number` adalah nomor yang tercetak di katalog itu: nomor part ini, atau nomor lama yang digantikannya. */
+  catalogPages: { title: string; slug: string; pages: number[]; number: string }[];
+  /** Nomor lama yang digantikan part ini. */
+  replaces: string[];
 };
+/** Part yang tercantum di satu halaman katalog. */
+export interface PageParts {
+  /** Halaman yang memuat partnya; halaman berikutnya bila yang diminta hanya berisi gambar. */
+  page: number;
+  parts: PartSummary[];
+}
 export type AdminPart = PartSummary & { isActive: boolean };
 export type AdminPartDetail = AdminPart & {
   supersededBy: { partNumber: string; name: string } | null;
@@ -309,7 +321,7 @@ export interface ImportRow {
   canChoose: boolean;
 }
 
-export type PartHit = PartSummary & Pick<PartDetail, 'models' | 'catalogPages'>;
+export type PartHit = PartSummary & Pick<PartDetail, 'models' | 'catalogPages' | 'replaces'>;
 export interface SearchResult {
   parts: PartHit[];
   meta: PageMeta;

@@ -46,6 +46,10 @@ test('katalog dari unggah PDF sampai dibaca dan dibagikan', async ({ page, isMob
   await page.getByRole('button', { name: 'Simpan dan lanjutkan' }).click();
   await expect(page.getByRole('heading', { name: model, level: 1 })).toBeVisible();
 
+  // Proyek tes lain mungkin sudah mendaftarkannya.
+  const part = await page.request.post('/api/v1/admin/parts', { headers: { Origin: new URL(page.url()).origin }, data: { partNumber: 'UJI-000-A20', name: 'KAMPAS CONTOH' } });
+  expect([201, 409, 422]).toContain(part.status());
+
   await page.goto('/admin/katalog');
   await page.getByRole('link', { name: 'Tambah katalog' }).click();
   await page.getByLabel('Judul katalog').fill(title);
@@ -91,6 +95,32 @@ test('katalog dari unggah PDF sampai dibaca dan dibagikan', async ({ page, isMob
   await expect.poll(() => page.evaluate(() => CSS.highlights.get('pdf-search')?.size ?? 0)).toBe(1);
 
   await page.unroute('**/*.pdf');
+
+  // Part & harga di halaman yang dibaca; halaman tetap terlihat dan "Kembali" tidak kehilangan tempat
+  await page.getByRole('button', { name: 'Tutup cari di katalog' }).click({ timeout: 1000 }).catch(() => {});
+  await page.getByRole('button', { name: 'Part & harga', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Part & harga' });
+  await expect(panel.getByText('1 part di halaman 20')).toBeVisible();
+  await expect(page).toHaveURL(/hal=20&part=1$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await panel.getByRole('link', { name: /UJI-000-A20/ }).click();
+  await expect(page.getByRole('heading', { name: 'KAMPAS CONTOH' })).toBeVisible();
+  await page.goBack();
+  await expect(number).toHaveValue('20');
+  await expect(panel.getByRole('link', { name: /UJI-000-A20/ })).toBeVisible();
+  await number.fill('19');
+  await number.press('Enter');
+  await panel.getByRole('button', { name: 'Buka halaman 20' }).click();
+  await expect(panel.getByText('1 part di halaman 20')).toBeVisible();
+  await number.fill('5');
+  await number.press('Enter');
+  await expect(panel.getByText(/Tidak ada part/)).toBeVisible();
+  await number.fill('20');
+  await number.press('Enter');
+  await panel.getByRole('button', { name: 'Tutup part & harga' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/hal=20$/);
+  await expect.poll(() => inkOnPage(page, 20)).toBeGreaterThan(50);
 
   // Zoom
   const width = () => page.locator('.page[data-page-number="20"]').evaluate((e) => e.getBoundingClientRect().width);

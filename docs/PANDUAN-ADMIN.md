@@ -56,6 +56,8 @@ Harga tidak diisi di sini, melainkan lewat **Daftar harga**. Di menu ini Anda bi
 
 **Nomor pengganti.** Pada part Discontinue, file harga resmi kadang menulis nomor penggantinya di kolom nama. Bila nomor itu terdaftar, pengunjung otomatis diarahkan ke sana. Bila keliru, isi **Digantikan oleh Part Number** pada part itu; isian Anda yang dipakai.
 
+**Part & harga di katalog.** Saat membaca katalog, pengunjung bisa membuka **Part & harga** untuk melihat part di halaman itu beserta HET terbarunya. Tombol yang sama ada di **Pratinjau**, jadi Anda bisa memeriksanya sebelum katalog dipublikasikan. Nomor yang tidak ada di daftar harga tidak tampil.
+
 **Istilah pencarian.** Nama part resmi berbahasa Inggris, sedangkan pelanggan mengetik "kampas rem" atau "aki". Daftar ini menghubungkan keduanya. Tambahkan istilah yang sering dicari tetapi tidak ditemukan, lalu pilih **Coba** untuk melihat hasilnya. Tulis padanannya persis seperti di nama part, termasuk singkatannya; pisahkan dengan koma.
 
 ## Statistik

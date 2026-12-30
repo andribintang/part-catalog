@@ -1,6 +1,6 @@
 import type { CatalogDetail, PageHit, ViewerDocument } from '@pkh/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronLeft, ChevronUp, Download, Expand, ImageDown, LayoutGrid, Link2, type LucideIcon, Maximize, MoveHorizontal, Search, Shrink, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronUp, Download, Expand, ImageDown, LayoutGrid, Link2, type LucideIcon, Maximize, MoveHorizontal, Search, Shrink, Tag, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { SaveButton } from '../../components/save-button.tsx';
@@ -15,7 +15,7 @@ import { useTitle } from '../../lib/use-title.ts';
 import { catalogItem } from '../public/catalogs.tsx';
 import { useCatalog } from '../public/queries.ts';
 import { DownloadDialog } from './download-dialog.tsx';
-import { SearchPanel, ThumbnailPanel } from './panels.tsx';
+import { PartsPanel, SearchPanel, ThumbnailPanel } from './panels.tsx';
 import { type Engine, MAX_SCALE, MIN_SCALE, openPdf } from './pdf-engine.ts';
 import { ShareDialog } from './share-dialog.tsx';
 
@@ -57,7 +57,7 @@ async function searchInPdf(engine: Engine | null, q: string): Promise<PageHit[]>
   return hits;
 }
 
-function Viewer({ doc, catalog, slug, backTo, initialPage, onPage }: { doc: ViewerDocument; catalog?: CatalogDetail; slug: string; backTo: string; initialPage: number; onPage: (page: number) => void }) {
+function Viewer({ doc, catalog, slug, backTo, initialPage, partsOpen, onView }: { doc: ViewerDocument; catalog?: CatalogDetail; slug: string; backTo: string; initialPage: number; partsOpen: boolean; onView: (page: number, partsOpen: boolean) => void }) {
   const { savedAt } = useConnectivity();
   const [downloading, setDownloading] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -66,7 +66,7 @@ function Viewer({ doc, catalog, slug, backTo, initialPage, onPage }: { doc: View
   const [error, setError] = useState(false);
   const [page, setPage] = useState(initialPage);
   const [zoom, setZoom] = useState({ scale: 1, mode: 'page-width' });
-  const [panel, setPanel] = useState<'pages' | 'search' | null>(null);
+  const [panel, setPanel] = useState<'pages' | 'search' | 'parts' | null>(partsOpen && doc.partsPath ? 'parts' : null);
   const [sharing, setSharing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -87,7 +87,7 @@ function Viewer({ doc, catalog, slug, backTo, initialPage, onPage }: { doc: View
     };
   }, [doc.fileUrl]);
 
-  useEffect(() => onPage(page), [page, onPage]);
+  useEffect(() => onView(page, panel === 'parts'), [page, panel, onView]);
   useEffect(() => engine?.search(query), [engine, query]);
   useEffect(() => {
     const sync = () => setFullscreen(document.fullscreenElement !== null);
@@ -107,10 +107,10 @@ function Viewer({ doc, catalog, slug, backTo, initialPage, onPage }: { doc: View
       setPage(n);
     }
     // Di HP panel menutupi halaman, jadi ditutup setelah memilih.
-    if (window.innerWidth < 768) setPanel(null);
+    if (window.innerWidth < 768 && panel !== 'parts') setPanel(null);
   };
   const toggleFullscreen = () => void (fullscreen ? document.exitFullscreen() : root.current!.requestFullscreen()).catch(() => {});
-  const togglePanel = (name: 'pages' | 'search') => setPanel(panel === name ? null : name);
+  const togglePanel = (name: 'pages' | 'search' | 'parts') => setPanel(panel === name ? null : name);
 
   async function shareLink() {
     const url = `${window.location.origin}/baca/${slug}?hal=${page}`;
@@ -150,6 +150,7 @@ function Viewer({ doc, catalog, slug, backTo, initialPage, onPage }: { doc: View
         {panel === 'search' && (
           <SearchPanel doc={doc} onQuery={setQuery} onSelect={goTo} onClose={() => setPanel(null)} searchOffline={(q) => searchInPdf(engine, q)} />
         )}
+        {panel === 'parts' && doc.partsPath && <PartsPanel path={doc.partsPath} page={page} onSelect={goTo} onClose={() => setPanel(null)} />}
         <div className="relative min-w-0 flex-1 bg-zinc-200">
           {/* PDF.js mewajibkan wadah berposisi absolut. */}
           <div ref={container} tabIndex={0} aria-label="Isi katalog" className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto overscroll-contain outline-none">
@@ -162,7 +163,12 @@ function Viewer({ doc, catalog, slug, backTo, initialPage, onPage }: { doc: View
           ) : (
             !engine && <Skeleton className="absolute inset-3 rounded-lg md:inset-x-1/4" />
           )}
-          {notice && <p role="status" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm text-white">{notice}</p>}
+          {engine && !error && doc.partsPath && doc.textStatus !== 'none' && panel !== 'parts' && (
+            <button type="button" onClick={() => setPanel('parts')} className="absolute right-3 bottom-3 z-10 flex min-h-12 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white shadow-lg hover:bg-zinc-700 md:right-6 md:bottom-6">
+              <Tag className="size-5" aria-hidden /> Part & harga
+            </button>
+          )}
+          {notice && <p role="status" className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm text-white">{notice}</p>}
         </div>
       </div>
 
@@ -201,18 +207,18 @@ const Failed = ({ error, onRetry }: { error: unknown; onRetry: () => void }) => 
   </main>
 );
 
-/** Halaman yang sedang dibaca disimpan di URL agar tautannya bisa dibagikan. */
-function usePageInUrl() {
+/** Halaman dan panel part disimpan di URL, agar tautannya bisa dibagikan dan "Kembali" dari halaman part tidak kehilangan tempat. */
+function useViewInUrl() {
   const [params] = useSearchParams();
-  const [initial] = useState(() => Math.max(1, Math.trunc(Number(params.get('hal'))) || 1));
+  const [initial] = useState(() => ({ page: Math.max(1, Math.trunc(Number(params.get('hal'))) || 1), partsOpen: params.has('part') }));
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const [path] = useState(() => window.location.pathname);
-  const [update] = useState(() => (page: number) => {
+  const [update] = useState(() => (page: number, partsOpen: boolean) => {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       // Tidak lewat router: navigate() di sini bisa membatalkan "Kembali" yang baru ditekan.
-      if (window.location.pathname === path) window.history.replaceState(window.history.state, '', `?hal=${page}`);
+      if (window.location.pathname === path) window.history.replaceState(window.history.state, '', `?hal=${page}${partsOpen ? '&part=1' : ''}`);
     }, 400);
   });
   return [initial, update] as const;
@@ -224,7 +230,7 @@ const OFFLINE_AFTER_MS = 5000;
 export function CatalogReaderPage() {
   const { slug = '' } = useParams();
   const { data, error, refetch } = useCatalog(slug);
-  const [initialPage, setUrlPage] = usePageInUrl();
+  const [initial, setView] = useViewInUrl();
   const item = data && catalogItem(data);
   useRecent(item);
   useEffect(() => {
@@ -235,7 +241,7 @@ export function CatalogReaderPage() {
   }, [data]);
   if (error && !data) return <Failed error={error} onRetry={() => void refetch()} />;
   if (!data) return <Loading />;
-  return <Viewer key={data.document.fileUrl} catalog={data} doc={data.document} slug={data.slug} backTo={`/motor/${data.model.slug}`} initialPage={initialPage} onPage={setUrlPage} />;
+  return <Viewer key={data.document.fileUrl} catalog={data} doc={data.document} slug={data.slug} backTo={`/motor/${data.model.slug}`} initialPage={initial.page} partsOpen={initial.partsOpen} onView={setView} />;
 }
 
 export function PreviewPage() {
@@ -244,8 +250,8 @@ export function PreviewPage() {
     queryKey: ['admin', 'preview', id, versionId],
     queryFn: () => api.get<ViewerDocument>(`/admin/catalogs/${id}/versions/${versionId}/preview`),
   });
-  const [initialPage, setUrlPage] = usePageInUrl();
+  const [initial, setView] = useViewInUrl();
   if (error && !data) return <Failed error={error} onRetry={() => void refetch()} />;
   if (!data) return <Loading />;
-  return <Viewer key={data.fileUrl} doc={data} slug={`pratinjau-${id}`} backTo={`/admin/katalog/${id}`} initialPage={initialPage} onPage={setUrlPage} />;
+  return <Viewer key={data.fileUrl} doc={data} slug={`pratinjau-${id}`} backTo={`/admin/katalog/${id}`} initialPage={initial.page} partsOpen={initial.partsOpen} onView={setView} />;
 }

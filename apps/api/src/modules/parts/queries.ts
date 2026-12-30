@@ -1,6 +1,7 @@
 import {
   type AdminPart,
   type AdminPartDetail,
+  type PageParts,
   type PartCategory,
   type PartDetail,
   type PartReplacement,
@@ -38,27 +39,27 @@ export const PART_FROM = `FROM spare_parts p LEFT JOIN spare_part_categories c O
   LEFT JOIN price_lists l ON l.id = p.current_price_list_id`;
 
 const MAX_STEPS = 10;
-type Successor = Pick<PartRow, 'id' | 'name' | 'isDiscontinued' | 'supersededById'>;
+type Link = Pick<PartRow, 'id' | 'partNumber' | 'name' | 'isDiscontinued' | 'supersededById'>;
+const LINK_COLUMNS = 'id, part_number AS partNumber, part_number_norm AS norm, name, is_discontinued AS isDiscontinued, superseded_by_id AS supersededById';
 
 /** Pilihan admin didahulukan. Selain itu, file harga resmi menulis nomor pengganti di kolom nama part Discontinue. */
-function nextOf(part: Successor): number | string | null {
+function nextOf(part: Omit<Link, 'partNumber'>): number | string | null {
   if (part.supersededById) return part.supersededById;
   const norm = normalizePartNumber(part.name);
   return part.isDiscontinued && isPartNumber(norm) && /\d/.test(norm) ? norm : null;
 }
 
 /** Mengikuti nomor pengganti sampai yang terbaru, untuk banyak part sekaligus. Hanya nomor yang terdaftar dan aktif. */
-async function replacementsOf(rows: PartRow[]) {
-  const result = new Map<number, PartReplacement[]>(rows.map((r) => [r.id, []]));
+async function replacementsOf(rows: Omit<Link, 'partNumber'>[]) {
+  const result = new Map<number, Link[]>(rows.map((r) => [r.id, []]));
   let open = rows.map((r) => ({ id: r.id, seen: new Set([r.id]), next: nextOf(r) }));
   for (let step = 0; step < MAX_STEPS; step++) {
     open = open.filter((o) => o.next !== null);
     if (!open.length) break;
     const keys = open.map((o) => o.next!);
     // Daftar kosong bukan SQL yang sah; 0 dan '' tidak pernah cocok.
-    const found = await select<Successor & { partNumber: string; norm: string }>(
-      `SELECT id, part_number AS partNumber, part_number_norm AS norm, name, is_discontinued AS isDiscontinued, superseded_by_id AS supersededById
-       FROM spare_parts WHERE is_active AND (id IN (:ids) OR part_number_norm IN (:norms))`,
+    const found = await select<Link & { norm: string }>(
+      `SELECT ${LINK_COLUMNS} FROM spare_parts WHERE is_active AND (id IN (:ids) OR part_number_norm IN (:norms))`,
       { ids: [0, ...keys.filter((k) => typeof k === 'number')], norms: ['', ...keys.filter((k) => typeof k === 'string')] },
     );
     const byKey = new Map(found.flatMap((p) => [[p.id, p], [p.norm, p]] as [number | string, (typeof found)[number]][]));
@@ -67,7 +68,7 @@ async function replacementsOf(rows: PartRow[]) {
       if (!next || o.seen.has(next.id)) o.next = null;
       else {
         o.seen.add(next.id);
-        result.get(o.id)!.push({ partNumber: next.partNumber, name: next.name, isDiscontinued: !!next.isDiscontinued });
+        result.get(o.id)!.push(next);
         o.next = nextOf(next);
       }
     }
@@ -80,7 +81,63 @@ export async function presentParts<T extends PartRow>(rows: T[]): Promise<PartSu
   return rows.map((r) => presentPart(r, replacements.get(r.id)!));
 }
 
-const presentPart = (r: PartRow, replacements: PartReplacement[]): PartSummary => ({
+/** Pengganti dari part lama yang tercantum di sebuah motor atau katalog. `source` adalah subquery ID part. */
+export async function successorsIn(source: string, values: Record<string, unknown>) {
+  const old = await select<Omit<Link, 'partNumber'>>(
+    `SELECT p.id, p.name, p.is_discontinued AS isDiscontinued, p.superseded_by_id AS supersededById FROM (${source}) u JOIN spare_parts p ON p.id = u.id
+     WHERE p.is_active AND (p.superseded_by_id IS NOT NULL OR (p.is_discontinued AND p.name REGEXP '[0-9]'))`,
+    values,
+  );
+  return [...new Set([...(await replacementsOf(old)).values()].flat().map((p) => p.id))];
+}
+
+/** Kebalikannya: part lama yang digantikan tiap part, dari yang paling baru. */
+async function replacedBy(rows: Pick<PartRow, 'id' | 'partNumber'>[]) {
+  const result = new Map<number, Link[]>(rows.map((r) => [r.id, []]));
+  let open = rows.map((r) => ({ root: r.id, id: r.id, partNumber: r.partNumber }));
+  for (let step = 0; step < MAX_STEPS && open.length; step++) {
+    const names = open.flatMap((o) => [o.partNumber, normalizePartNumber(o.partNumber)]);
+    const found = await select<Link>(
+      `SELECT ${LINK_COLUMNS} FROM spare_parts WHERE is_active = 1 AND superseded_by_id IN (:ids)
+       UNION SELECT ${LINK_COLUMNS} FROM spare_parts WHERE is_active = 1 AND name IN (:names)`,
+      { ids: open.map((o) => o.id), names },
+    );
+    open = open.flatMap((o) => {
+      const norm = normalizePartNumber(o.partNumber);
+      const old = found.filter((f) => [o.id, norm].includes(nextOf(f)!) && f.id !== o.root && !result.get(o.root)!.some((r) => r.id === f.id));
+      result.get(o.root)!.push(...old);
+      return old.map((f) => ({ root: o.root, id: f.id, partNumber: f.partNumber }));
+    });
+  }
+  return result;
+}
+
+/** Motor dan halaman katalog tiap part. Bila katalog hanya memuat nomor lamanya, halaman nomor lama itu yang dipakai. */
+export async function usageOfParts(rows: Pick<PartRow, 'id' | 'partNumber'>[]) {
+  const replaced = await replacedBy(rows);
+  const ids = [...new Set(rows.flatMap((r) => [r.id, ...replaced.get(r.id)!.map((o) => o.id)]))];
+  const [models, pages] = await Promise.all([modelsOfParts(ids), catalogPagesOfParts(ids)]);
+  return new Map(
+    rows.map((r): [number, Pick<PartDetail, 'models' | 'catalogPages' | 'replaces'>] => {
+      const old = replaced.get(r.id)!;
+      const all = [r, ...old];
+      const catalogPages: PartDetail['catalogPages'] = [];
+      for (const part of all) {
+        for (const c of pages.get(part.id) ?? []) if (!catalogPages.some((p) => p.slug === c.slug)) catalogPages.push({ ...c, number: part.partNumber });
+      }
+      return [
+        r.id,
+        {
+          models: [...new Map(all.flatMap((p) => models.get(p.id) ?? []).map((m) => [m.id, m])).values()].sort((a, b) => a.name.localeCompare(b.name)),
+          catalogPages,
+          replaces: old.map((o) => o.partNumber),
+        },
+      ];
+    }),
+  );
+}
+
+const presentPart = (r: PartRow, replacements: Link[]): PartSummary => ({
   id: r.id,
   partNumber: r.partNumber,
   name: r.name,
@@ -90,7 +147,7 @@ const presentPart = (r: PartRow, replacements: PartReplacement[]): PartSummary =
   effectiveFrom: r.effectiveFrom,
   period: r.period,
   isDiscontinued: !!r.isDiscontinued,
-  replacements,
+  replacements: replacements.map((p): PartReplacement => ({ partNumber: p.partNumber, name: p.name, isDiscontinued: !!p.isDiscontinued })),
 });
 
 /** Cocok bila nomornya memuat teks itu, atau namanya memuat semua kata atau padanannya. Memakai alias `p`. */
@@ -116,7 +173,7 @@ export const listPartCategories = () =>
  * Model yang memakai part: dari kecocokan yang disetujui admin, dan dari katalog
  * terbit yang memuat nomornya.
  */
-export async function modelsOfParts(partIds: number[]) {
+async function modelsOfParts(partIds: number[]) {
   const result = new Map<number, PartDetail['models']>();
   if (!partIds.length) return result;
   const rows = await select<{ partId: number; id: number; name: string; slug: string }>(
@@ -133,8 +190,8 @@ export async function modelsOfParts(partIds: number[]) {
   return result;
 }
 
-export async function catalogPagesOfParts(partIds: number[]) {
-  const result = new Map<number, PartDetail['catalogPages']>();
+async function catalogPagesOfParts(partIds: number[]) {
+  const result = new Map<number, Omit<PartDetail['catalogPages'][number], 'number'>[]>();
   if (!partIds.length) return result;
   const rows = await select<{ partId: number; title: string; slug: string; page: number }>(
     `SELECT r.spare_part_id AS partId, k.title, k.slug, g.page_number AS page FROM catalog_part_refs r
@@ -162,8 +219,25 @@ export async function getPublicPart(norm: string): Promise<PartDetail> {
     { norm: norm.replace(/[^\x20-\x7e]/g, '?') },
   );
   if (!row) throw notFound('Part tidak ditemukan');
-  const [[part], models, pages] = await Promise.all([presentParts([row]), modelsOfParts([row.id]), catalogPagesOfParts([row.id])]);
-  return { ...part!, models: models.get(row.id) ?? [], catalogPages: pages.get(row.id) ?? [] };
+  const [[part], usage] = await Promise.all([presentParts([row]), usageOfParts([row])]);
+  return { ...part!, ...usage.get(row.id)! };
+}
+
+/** Part di satu halaman katalog, sesuai urutan tercetaknya. Halaman yang hanya berisi gambar memakai daftar di halaman sesudahnya. */
+export async function partsOfPage(versionId: number, page: number): Promise<PageParts> {
+  const rows = await select<PartRow & { page: number; norm: string }>(
+    `SELECT ${PART_COLUMNS}, g.page_number AS page, p.part_number_norm AS norm ${PART_FROM}
+     JOIN catalog_part_refs r ON r.spare_part_id = p.id JOIN catalog_pages g ON g.id = r.page_id
+     WHERE g.version_id = :versionId AND g.page_number IN (:page, :page + 1) AND p.is_active`,
+    { versionId, page },
+  );
+  const shown = rows.some((r) => r.page === page) ? page : page + 1;
+  const parts = rows.filter((r) => r.page === shown);
+  if (!parts.length) return { page, parts: [] };
+  const [text] = await select<{ text: string }>('SELECT text_content AS text FROM catalog_pages WHERE version_id = :versionId AND page_number = :shown', { versionId, shown });
+  const squashed = normalizePartNumber(text!.text);
+  const position = new Map(parts.map((p) => [p.id, squashed.indexOf(p.norm)]));
+  return { page: shown, parts: await presentParts(parts.sort((a, b) => position.get(a.id)! - position.get(b.id)!)) };
 }
 
 /* ---------- Admin ---------- */

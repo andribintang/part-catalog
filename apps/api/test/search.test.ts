@@ -1,7 +1,7 @@
 import type { SearchResult } from '@pkh/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sequelize } from '../src/database/connection.ts';
-import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, SparePart } from '../src/database/models.ts';
+import { Catalog, CatalogVersion, MotorcycleCategory, MotorcycleModel, MotorcycleVariant, SparePart } from '../src/database/models.ts';
 import { matchParts } from '../src/jobs/match-parts.ts';
 import { typoDistance } from '../src/modules/search/words.ts';
 import { findPartNumbers } from '../src/services/find-part-numbers.ts';
@@ -130,6 +130,73 @@ describe('pencarian global', () => {
     expect(byModel.models.map((m) => m.name)).toEqual(['Contoh 125', 'Contoh 150']);
     expect(byModel.catalogs.map((c) => c.slug)).toEqual(['buku-uji']);
     expect((await search('rahasia')).models).toEqual([]);
+  });
+
+  it('varian dan judul katalog ikut dikenali tanpa mencampur tipe lain', async () => {
+    const { modelId } = await Catalog.findByPk(catalogId, { rejectOnEmpty: true });
+    const variant = await MotorcycleVariant.create({ modelId, name: 'Contoh 125 Sporty', variantCode: null, yearStart: null, yearEnd: null, isActive: true });
+    try {
+      // Katalognya belum dikaitkan ke varian itu, jadi partnya tidak boleh dianggap cocok.
+      expect(await numbers('kampas rem contoh sporty')).toEqual([]);
+      await sequelize.query(`INSERT INTO catalog_variants (catalog_id, variant_id) VALUES (${catalogId}, ${variant.id})`);
+      expect(await numbers('kampas rem contoh sporty')).toEqual(['06455-UJI-930']);
+      expect(await numbers('kampas rem suku cadang')).toEqual(['06455-UJI-930']);
+      const rear = await SparePart.findOne({ where: { partNumber: '06435-UJI-930' }, rejectOnEmpty: true });
+      await sequelize.query(`INSERT INTO spare_part_compatibilities (spare_part_id, variant_id) VALUES (${rear.id}, ${variant.id})`);
+      expect(await numbers('kampas rem contoh sporty')).toEqual(['06455-UJI-930', '06435-UJI-930']);
+      expect((await search('contoh sporty')).models.map((m) => m.name)).toEqual(['Contoh 125']);
+    } finally {
+      await sequelize.query(`DELETE FROM catalog_variants WHERE variant_id = ${variant.id}`);
+      await sequelize.query(`DELETE FROM spare_part_compatibilities WHERE variant_id = ${variant.id}`);
+      await variant.destroy();
+    }
+  });
+
+  it('pengganti ikut motor dan katalog nomor lamanya, termasuk yang bertingkat', async () => {
+    const make = (partNumber: string, name: string) => SparePart.create({ partNumber, partNumberNorm: partNumber.replaceAll('-', ''), name });
+    const old = await SparePart.findOne({ where: { partNumber: '06455-UJI-930' }, rejectOnEmpty: true });
+    await old.update({ name: '06455UJI931' });
+    const added = [await make('06455-UJI-931', '06455UJI932'), await make('06455-UJI-932', 'PAD SET, FR BRAKE')];
+    await sequelize.query("UPDATE spare_parts SET is_discontinued = 1 WHERE part_number IN ('06455-UJI-930', '06455-UJI-931')");
+    try {
+      const { parts } = await search('kampas rem contoh 125');
+      expect(parts).toMatchObject([{ partNumber: '06455-UJI-932', replaces: ['06455-UJI-931', '06455-UJI-930'], models: [{ name: 'Contoh 125' }], catalogPages: [{ slug: 'buku-uji', pages: [2], number: '06455-UJI-930' }] }]);
+      const detail = (await client().get('/api/v1/parts/06455UJI932')).body.data;
+      expect(detail).toMatchObject({ replaces: ['06455-UJI-931', '06455-UJI-930'], catalogPages: [{ number: '06455-UJI-930' }] });
+      // Pilihan admin memutus tautan dari file harga.
+      await old.update({ supersededById: (await SparePart.findOne({ where: { partNumber: '17910-UJ0-900' }, rejectOnEmpty: true })).id });
+      expect((await client().get('/api/v1/parts/06455UJI932')).body.data).toMatchObject({ replaces: ['06455-UJI-931'], models: [], catalogPages: [] });
+      expect((await client().get('/api/v1/parts/17910UJ0900')).body.data.replaces).toEqual(['06455-UJI-930']);
+    } finally {
+      await old.update({ name: 'PAD SET, FR BRAKE', supersededById: null });
+      await sequelize.query('UPDATE spare_parts SET is_discontinued = 0');
+      await SparePart.destroy({ where: { id: added.map((p) => p.id) } });
+    }
+  });
+
+  it('part per halaman: urut seperti tercetak, dan halaman gambar memakai halaman sesudahnya', async () => {
+    const url = '/api/v1/catalogs/buku-uji/pages';
+    await sequelize.query('INSERT INTO catalog_pages (version_id, page_number, text_content) VALUES ?', {
+      replacements: [[[versionId, 3, '1 17910-UJ0-900 CABLE\n2 06435-UJI-930 PAD\n3 99999-UJI-000 PAD']]],
+    });
+    await matchParts({ versionId });
+    try {
+      const page = async (n: number) => {
+        const { data } = (await client().get(`${url}/${n}/parts`).expect(200)).body;
+        return { page: data.page, parts: data.parts.map((p: { partNumber: string }) => p.partNumber) };
+      };
+      expect(await page(1)).toEqual({ page: 2, parts: ['06455-UJI-930'] });
+      expect(await page(2)).toEqual({ page: 2, parts: ['06455-UJI-930'] });
+      expect(await page(3)).toEqual({ page: 3, parts: ['17910-UJ0-900', '06435-UJI-930'] });
+      expect(await page(9)).toEqual({ page: 9, parts: [] });
+      for (const bad of ['0', 'x', '1.5', '99999999999']) await client().get(`${url}/${bad}/parts`).expect(422);
+      await client().get(`/api/v1/admin/catalogs/${catalogId}/versions/${versionId}/pages/2/parts`).expect(401);
+      await Catalog.update({ status: 'draft' }, { where: { id: catalogId } });
+      await client().get(`${url}/2/parts`).expect(404);
+    } finally {
+      await Catalog.update({ status: 'published' }, { where: { id: catalogId } });
+      await sequelize.query(`DELETE FROM catalog_pages WHERE version_id = ${versionId} AND page_number = 3`);
+    }
   });
 
   it('katalog yang tidak terbit tidak bocor lewat pencarian', async () => {
