@@ -36,6 +36,9 @@ esac
 if ss -ltn | grep -q ":$PORT " && ! pm2 describe part-katalog-api >/dev/null 2>&1; then
   die "Port $PORT sudah dipakai aplikasi lain. Pilih port lain: PORT=3021 bash deploy/vps-setup.sh"
 fi
+# Domain yang sama di dua situs membuat Nginx diam-diam mengabaikan salah satunya.
+other=$(grep -lsE "server_name[^;]*[[:space:]]${DOMAIN//./\\.}[[:space:];]" /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf | grep -vxF "/etc/nginx/sites-enabled/$DOMAIN" || true)
+[ -z "$other" ] || die "$DOMAIN sudah dipakai di $other. Hapus dari sana dulu."
 FREE_GB=$(df -BG --output=avail /var | tail -1 | tr -dc 0-9)
 echo "Sisa disk: $FREE_GB GB, RAM: $(free -m | awk '/^Mem/{print $2}') MB"
 [ "$FREE_GB" -ge 5 ] || die "Sisa disk kurang dari 5 GB."

@@ -30,6 +30,8 @@ Aplikasi dipasang di VPS yang juga dipakai aplikasi lain, dengan pola yang sama 
    cat /root/part-katalog-admin.txt
    ```
 
+Selama situs ini belum terpasang, alamatnya bisa menampilkan aplikasi lain, karena Nginx memakai situs pertamanya untuk domain yang belum dikenal.
+
 Skrip aman dijalankan ulang bila berhenti di tengah. Kata sandi database dan kunci notifikasi dibuat acak di server dan hanya disimpan di `/var/www/part-katalog/.env`.
 
 **Bila repo dijadikan privat**, server butuh kunci baca: buat dengan `ssh-keygen`, daftarkan bagian publiknya di GitHub (Settings → Deploy keys, tanpa izin tulis), lalu ubah alamat `origin` ke bentuk SSH.
