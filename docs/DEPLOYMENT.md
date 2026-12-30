@@ -1,6 +1,6 @@
 # Memasang di server (VPS)
 
-Aplikasi dipasang di VPS yang juga dipakai aplikasi lain, dengan pola yang sama seperti MBM Service: Nginx, MySQL, dan PM2 milik server, lalu deploy otomatis dari GitHub. Skripnya sudah dicoba pada server tiruan Ubuntu 24.04 dengan MySQL 8.0 dan situs lain di sebelahnya. Yang belum bisa dicoba di sana: Certbot dan timer systemd yang sebenarnya.
+Aplikasi dipasang di VPS yang juga dipakai aplikasi lain, dengan pola yang sama seperti MBM Service: Nginx, MySQL, dan PM2 milik server, lalu deploy otomatis dari GitHub.
 
 | | |
 |---|---|
@@ -57,6 +57,7 @@ Migrasi database yang sudah dijalankan tidak dibatalkan otomatis. Karena itu set
 
 | Keperluan | Perintah |
 |---|---|
+| Lihat versi yang sedang berjalan | buka `https://app.partcatalog.my.id/health`; `version` adalah kode commit |
 | Lihat hasil deploy | `tail -50 /var/log/part-katalog/deploy.log` |
 | Deploy sekarang, atau ulangi yang gagal | `bash /var/www/part-katalog/deploy/update.sh` |
 | Matikan deploy otomatis | `systemctl disable --now part-katalog-deploy.timer` |

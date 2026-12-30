@@ -63,7 +63,8 @@ export function createApp() {
   app.get('/health', async (_req, res) => {
     try {
       await sequelize.query('SELECT 1');
-      res.json({ status: 'ok' });
+      // Kode commit yang sedang berjalan, diisi saat build; dipakai untuk memastikan deploy sudah terpasang.
+      res.json({ status: 'ok', version: process.env.APP_VERSION });
     } catch {
       res.status(503).json({ status: 'database_unavailable' });
     }
