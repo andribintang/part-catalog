@@ -44,10 +44,10 @@ test('harga dari file Excel sampai publik, lalu bulan berikutnya', async ({ page
   await expect(page.getByRole('button', { name: 'Batalkan publikasi' })).toBeVisible();
 
   await page.goto(`/harga?q=${p(2)}`);
-  await page.getByLabel('Sembunyikan part discontinue').check();
+  await page.getByRole('button', { name: 'Sembunyikan discontinue' }).click();
   await expect(page).toHaveURL(/hideDiscontinued=1/);
   await page.reload();
-  await expect(page.getByLabel('Sembunyikan part discontinue')).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Tampilkan discontinue' })).toBeVisible();
   await page.getByRole('link', { name: new RegExp(p(2)) }).click();
   await expect(page.getByRole('heading', { name: 'KABEL CONTOH' })).toBeVisible();
   await expect(page.getByText('Rp 19.000')).toBeVisible();
