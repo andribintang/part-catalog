@@ -1,8 +1,9 @@
 import { type PartDetail, type PartSummary, motorUseLabel, normalizePartNumber, partTitle } from '@pkh/shared';
 import { BookOpen, ChevronRight, Download, SearchX, Tag, TriangleAlert } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { CopyButton } from '../../components/copy-button.tsx';
+import { DiscontinuedToggle } from '../../components/discontinued-toggle.tsx';
 import { PartPhoto } from '../../components/part-photo.tsx';
 import { SaveButton } from '../../components/save-button.tsx';
 import { Button, buttonClass } from '../../components/ui/button.tsx';
@@ -60,12 +61,6 @@ export function PricesPage() {
   const { data: info } = usePriceInfo();
   const { data: categories } = usePartCategories();
   const { data, error, refetch } = usePrices(query);
-  // Tidak memakai `checked`: URL berubah sesaat setelah diketuk, dan centangnya akan sempat kembali kosong.
-  const hide = useRef<HTMLInputElement>(null);
-  const hidden = get('hideDiscontinued') === '1';
-  useEffect(() => {
-    if (hide.current) hide.current.checked = hidden;
-  }, [hidden]);
   const filtered = params.has('q') || params.has('category') || params.has('period') || params.has('catalog') || params.has('hideDiscontinued');
   if (info && !info.periods.length && !filtered) {
     return (
@@ -121,10 +116,11 @@ export function PricesPage() {
           <option value="het">Harga terendah</option>
           <option value="-het">Harga tertinggi</option>
         </SelectField>
-        <label className="flex min-h-11 items-center gap-3 self-end text-sm font-medium md:col-span-full md:justify-self-start min-[87.5rem]:col-span-1 min-[87.5rem]:pl-2">
-          <input ref={hide} type="checkbox" onChange={(e) => change('hideDiscontinued', e.target.checked ? '1' : '')} className="size-5 shrink-0 accent-brand-600" />
-          Sembunyikan part discontinue
-        </label>
+        <DiscontinuedToggle
+          hidden={get('hideDiscontinued') === '1'}
+          onChange={(hidden) => change('hideDiscontinued', hidden ? '1' : '')}
+          className="self-end md:col-span-full md:justify-self-end min-[87.5rem]:col-span-1 min-[87.5rem]:min-w-60"
+        />
       </div>
       {error && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />

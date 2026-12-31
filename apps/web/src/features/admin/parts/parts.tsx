@@ -1,6 +1,7 @@
 import { type AdminPart, partTitle } from '@pkh/shared';
-import { Cog, Eye, EyeOff, Plus } from 'lucide-react';
+import { Cog, Plus } from 'lucide-react';
 import { Link } from 'react-router';
+import { DiscontinuedToggle } from '../../../components/discontinued-toggle.tsx';
 import { PartPhoto } from '../../../components/part-photo.tsx';
 import { buttonClass } from '../../../components/ui/button.tsx';
 import { DataTable, SortHeader, TD, TH } from '../../../components/ui/data-table.tsx';
@@ -84,7 +85,6 @@ export function PartsPage() {
   if (!request.has('limit')) request.set('limit', '50');
   const { data, error, refetch } = useAdminParts(request.toString());
   const filtered = FILTERS.some((f) => get(f));
-  const hidden = get('hideDiscontinued') === '1';
   const sort = get('sort') || 'name';
   const onSort = (next: string) => change('sort', next === 'name' ? '' : next);
   return (
@@ -137,14 +137,11 @@ export function PartsPage() {
       <div className="mb-3 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <p className="text-muted">{data ? `${formatNumber(data.meta.total)} part` : 'Memuat…'}</p>
         {filtered && <button type="button" onClick={() => update(Object.fromEntries(FILTERS.map((f) => [f, ''])))} className="min-h-11 font-medium underline">Hapus filter</button>}
-        <button
-          type="button"
-          onClick={() => update({ hideDiscontinued: hidden ? '' : '1', ...(get('status') === 'discontinued' && { status: '' }) })}
-          className={`ml-auto ${buttonClass('secondary')} ${hidden ? 'border-brand-600 text-brand-700' : ''}`}
-        >
-          {hidden ? <Eye className="size-4" aria-hidden /> : <EyeOff className="size-4" aria-hidden />}
-          {hidden ? 'Tampilkan discontinue' : 'Sembunyikan discontinue'}
-        </button>
+        <DiscontinuedToggle
+          className="ml-auto"
+          hidden={get('hideDiscontinued') === '1'}
+          onChange={(hidden) => update({ hideDiscontinued: hidden ? '1' : '', ...(get('status') === 'discontinued' && { status: '' }) })}
+        />
       </div>
       {error && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
