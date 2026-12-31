@@ -298,12 +298,23 @@ export async function partsOfPage(versionId: number, page: number): Promise<Page
 
 const STATUS = { active: 'AND p.is_active', inactive: 'AND NOT p.is_active', 'no-price': 'AND p.is_active AND p.current_het IS NULL', discontinued: 'AND p.is_discontinued' };
 
+const SORT = {
+  name: 'p.name, p.id',
+  '-name': 'p.name DESC, p.id DESC',
+  number: 'p.part_number_norm',
+  '-number': 'p.part_number_norm DESC',
+  // Part tanpa harga selalu di akhir.
+  het: 'p.current_het IS NULL, p.current_het, p.id',
+  '-het': 'p.current_het DESC, p.id DESC',
+};
+
 export async function listAdminParts(query: z.infer<typeof adminPartQuerySchema>) {
-  const filter = await partFilter(query.q);
-  const where = `WHERE TRUE ${filter.sql} ${query.category ? 'AND p.category_id = :category' : ''} ${query.status ? STATUS[query.status] : ''}`;
-  const values = { ...filter.values, category: query.category };
+  const [filter, motor] = await Promise.all([partFilter(query.q), query.model ? partsOfMotor({ models: [query.model], variants: [], catalogs: [] }) : null]);
+  const where = `WHERE TRUE ${filter.sql} ${query.category ? 'AND p.category_id = :category' : ''} ${query.status ? STATUS[query.status] : ''}
+    ${motor ? `AND ${motor.sql}` : ''} ${query.hideDiscontinued ? 'AND NOT p.is_discontinued' : ''}`;
+  const values = { ...filter.values, ...motor?.values, category: query.category };
   const [rows, [count]] = await Promise.all([
-    select<PartRow & { isActive: number }>(`SELECT ${PART_COLUMNS}, p.is_active AS isActive ${PART_FROM} ${where} ORDER BY p.name, p.id LIMIT :limit OFFSET :offset`, {
+    select<PartRow & { isActive: number }>(`SELECT ${PART_COLUMNS}, p.is_active AS isActive ${PART_FROM} ${where} ORDER BY ${SORT[query.sort]} LIMIT :limit OFFSET :offset`, {
       ...values,
       ...offsetOf(query),
     }),

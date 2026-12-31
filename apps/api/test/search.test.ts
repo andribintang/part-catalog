@@ -155,6 +155,11 @@ describe('pencarian global', () => {
       await sequelize.query(`UPDATE spare_parts SET is_discontinued = 1, superseded_by_id = ${rear} WHERE id = ${front}`);
       expect(await prices({ catalog: 'buku-uji' })).toEqual(['06435-UJI-930', '06455-UJI-930']);
       expect(await prices({ catalog: 'buku-uji', hideDiscontinued: 1 })).toEqual(['06435-UJI-930']);
+      await makeUser('price_admin');
+      const { modelId } = (await Catalog.findByPk(catalogId))!;
+      const ofModel = (await (await loginAs('price_admin@uji.test')).get('/api/v1/admin/parts').query({ model: modelId, sort: 'number' }).expect(200)).body;
+      expect(ofModel.data.map((p: { partNumber: string }) => p.partNumber)).toEqual(['06435-UJI-930', '06455-UJI-930']);
+      expect(ofModel.meta.total).toBe(2);
       expect(await prices({ hideDiscontinued: 1, period: '2025-01' })).toEqual(['06435-UJI-930', '17910-UJ0-900']);
       await Catalog.update({ status: 'draft' }, { where: { id: catalogId } });
       expect(await prices({ catalog: 'buku-uji' })).toEqual([]);

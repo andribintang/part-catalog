@@ -45,6 +45,7 @@ interface CatalogRow {
   versionId: number | null;
   variants: { id: number; name: string }[] | null;
 }
+type AdminCatalogRow = CatalogRow & { views: number; createdAt: Date };
 
 const COLUMNS = `k.id, k.title, k.slug, k.period_start AS periodStart, k.period_end AS periodEnd, k.status,
   k.allow_download AS allowDownload, k.photo_path AS photoPath, k.published_at AS publishedAt,
@@ -53,6 +54,8 @@ const COLUMNS = `k.id, k.title, k.slug, k.period_start AS periodStart, k.period_
   v.page_count AS pageCount, v.file_size AS fileSize, v.text_status AS textStatus,
   (SELECT JSON_ARRAYAGG(JSON_OBJECT('id', mv.id, 'name', mv.name)) FROM catalog_variants cv
     JOIN motorcycle_variants mv ON mv.id = cv.variant_id WHERE cv.catalog_id = k.id) AS variants`;
+const ADMIN_COLUMNS = `${COLUMNS}, k.created_at AS createdAt, COALESCE((SELECT CAST(SUM(a.total) AS SIGNED) FROM analytics_daily a
+    WHERE a.catalog_id = k.id AND a.metric = 'catalog'), 0) AS views`;
 const FROM = `FROM catalogs k
   JOIN motorcycle_models m ON m.id = k.model_id
   JOIN motorcycle_categories c ON c.id = m.category_id
@@ -77,12 +80,14 @@ const summary = (r: CatalogRow, filesAt: string | null): CatalogSummary => ({
   variants: (r.variants ?? []).sort((a, b) => a.name.localeCompare(b.name)),
 });
 const publicSummary = (r: CatalogRow) => summary(r, publicFile(r.publicId!));
-const adminSummary = (r: CatalogRow): AdminCatalog => ({
+const adminSummary = (r: AdminCatalogRow): AdminCatalog => ({
   ...summary(r, r.versionId ? adminFile(r.id, r.versionId) : null),
   hasPhoto: r.photoPath !== null,
   status: r.status,
   versionLabel: r.versionLabel,
   processStatus: r.processStatus,
+  views: r.views,
+  createdAt: r.createdAt.toISOString(),
 });
 
 /* ---------- Publik ---------- */
@@ -211,22 +216,36 @@ export const publicPageParts = async (slug: string, page: number) => partsOfPage
 
 /* ---------- Admin ---------- */
 
+const SORT = {
+  newest: 'k.id DESC',
+  oldest: 'k.id',
+  title: 'k.title, k.id',
+  '-title': 'k.title DESC, k.id DESC',
+  views: 'views, k.id',
+  '-views': 'views DESC, k.id DESC',
+};
+
 export async function listAdminCatalogs(query: z.infer<typeof adminCatalogQuerySchema>) {
   const conditions = ['TRUE'];
   if (query.q) conditions.push('(k.title LIKE :q OR m.name LIKE :q)');
   if (query.model) conditions.push('k.model_id = :model');
+  // Katalog tanpa varian berlaku untuk semua varian modelnya.
+  if (query.variant) {
+    conditions.push(`(EXISTS (SELECT 1 FROM catalog_variants cv WHERE cv.catalog_id = k.id AND cv.variant_id = :variant)
+      OR (k.model_id = (SELECT model_id FROM motorcycle_variants WHERE id = :variant) AND NOT EXISTS (SELECT 1 FROM catalog_variants cv WHERE cv.catalog_id = k.id)))`);
+  }
   if (query.status) conditions.push('k.status = :status');
   const where = `WHERE ${conditions.join(' AND ')}`;
-  const values = { q: likePattern(query.q), model: query.model, status: query.status };
+  const values = { q: likePattern(query.q), model: query.model, variant: query.variant, status: query.status };
   const [rows, [count]] = await Promise.all([
-    select<CatalogRow>(`SELECT ${COLUMNS} ${FROM} ${where} ORDER BY k.id DESC LIMIT :limit OFFSET :offset`, { ...values, ...offsetOf(query) }),
+    select<AdminCatalogRow>(`SELECT ${ADMIN_COLUMNS} ${FROM} ${where} ORDER BY ${SORT[query.sort]} LIMIT :limit OFFSET :offset`, { ...values, ...offsetOf(query) }),
     select<{ total: number }>(`SELECT COUNT(*) AS total ${FROM} ${where}`, values),
   ]);
   return { data: rows.map(adminSummary), meta: pageMeta(query, count!.total) };
 }
 
 export async function getAdminCatalog(id: number): Promise<AdminCatalogDetail> {
-  const [row] = await select<CatalogRow>(`SELECT ${COLUMNS} ${FROM} WHERE k.id = :id`, { id });
+  const [row] = await select<AdminCatalogRow>(`SELECT ${ADMIN_COLUMNS} ${FROM} WHERE k.id = :id`, { id });
   if (!row) throw notFound('Katalog tidak ditemukan');
   const [versions, parts] = await Promise.all([
     CatalogVersion.findAll({ where: { catalogId: id }, order: [['id', 'DESC']] }),

@@ -109,14 +109,17 @@ export const slugParamSchema = z.object({ slug: slugText });
 
 export const PHOTO_MAX_MB = 5;
 
+const catalogMotor = {
+  modelId: z.int('Pilih model motor').positive('Pilih model motor'),
+  variantIds: z.array(z.int().positive()).max(200).default([]),
+};
 export const catalogSchema = z
   .object({
-    modelId: z.int('Pilih model motor').positive('Pilih model motor'),
+    ...catalogMotor,
     title: z.string().trim().min(3, 'Judul minimal 3 karakter').max(190, 'Judul maksimal 190 karakter'),
     periodStart: year.nullable().default(null),
     periodEnd: year.nullable().default(null),
     allowDownload: z.boolean().default(true),
-    variantIds: z.array(z.int().positive()).max(200).default([]),
   })
   .superRefine((v, ctx) => {
     if (v.periodEnd === null) return;
@@ -138,8 +141,17 @@ export const partsFromPageSchema = z.object({
 export const adminCatalogQuerySchema = pageQuerySchema.extend({
   q: z.string().trim().max(100).default(''),
   model: z.coerce.number().int().positive().optional(),
+  variant: z.coerce.number().int().positive().optional(),
   status: z.enum(['draft', 'published']).optional(),
+  sort: z.enum(['newest', 'oldest', 'title', '-title', 'views', '-views']).default('newest'),
 });
+const bulkIds = z.array(z.int().positive()).min(1, 'Pilih minimal satu katalog').max(100, 'Maksimal 100 katalog sekaligus');
+export const catalogBulkSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('publish'), ids: bulkIds }),
+  z.object({ action: z.literal('unpublish'), ids: bulkIds }),
+  z.object({ action: z.literal('assign'), ids: bulkIds, ...catalogMotor }),
+]);
+export type CatalogBulk = z.input<typeof catalogBulkSchema>;
 export const publicCatalogQuerySchema = pageQuerySchema;
 export const searchQuerySchema = pageQuerySchema.extend({ q: z.string().trim().min(2, 'Ketik minimal 2 karakter').max(100) });
 export const pageSearchSchema = z.object({ q: z.string().trim().min(2, 'Ketik minimal 2 karakter').max(100) });
@@ -183,6 +195,9 @@ export const adminPartQuerySchema = pageQuerySchema.extend({
   q: z.string().trim().max(100).default(''),
   category: z.coerce.number().int().positive().optional(),
   status: z.enum(['active', 'inactive', 'no-price', 'discontinued']).optional(),
+  model: z.coerce.number().int().positive().optional(),
+  hideDiscontinued: z.literal('1').optional(),
+  sort: z.enum(['name', '-name', 'number', '-number', 'het', '-het']).default('name'),
 });
 
 const period = z.string('Periode wajib diisi').regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Pilih bulan dan tahun');

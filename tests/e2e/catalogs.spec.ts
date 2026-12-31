@@ -248,3 +248,72 @@ test('katalog dari unggah PDF sampai dibaca dan dibagikan', async ({ page, isMob
   // 401 dari pemeriksaan sesi sebelum login; 404 dari katalog yang baru saja ditarik.
   expect(errors.filter((e) => !/401|404/.test(e))).toEqual([]);
 });
+
+test('daftar katalog admin: grid, ubah nama di tempat, dan tindakan massal', async ({ page, isMobile }, info) => {
+  const unique = `Kelola ${info.project.name}${info.repeatEachIndex}`;
+  await page.goto('/admin/katalog');
+  await page.getByLabel('Email').fill(ADMIN.email);
+  await page.getByLabel('Kata sandi').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Masuk' }).click();
+  await expect(page.getByRole('heading', { name: 'Katalog PDF', level: 1 })).toBeVisible();
+  const headers = { Origin: new URL(page.url()).origin };
+  const post = async (path: string, data: object) => (await (await page.request.post(`/api/v1/admin/${path}`, { headers, data })).json()).data;
+  const [from, to] = [await post('models', { name: `${unique} lama`, categoryId: 1 }), await post('models', { name: `${unique} baru`, categoryId: 1 })];
+  await post(`models/${to.id}/variants`, { name: 'Varian CBS' });
+  for (const name of ['B', 'A']) await post('catalogs', { modelId: from.id, title: `${unique} ${name}` });
+
+  await page.goto(`/admin/katalog?q=${encodeURIComponent(unique)}`);
+  const titles = page.getByRole('link', { name: new RegExp(`^${unique}`) });
+  await expect(titles).toHaveText([`${unique} A`, `${unique} B`]);
+  await page.getByLabel('Urutkan').selectOption('-title');
+  await expect(titles).toHaveText([`${unique} B`, `${unique} A`]);
+
+  // Ubah nama: Esc membatalkan, nama terlalu pendek ditolak, Enter menyimpan
+  await page.getByRole('button', { name: `Ubah nama ${unique} A` }).click();
+  const input = page.getByLabel('Nama katalog', { exact: true });
+  await input.fill('batal');
+  await input.press('Escape');
+  await expect(titles).toHaveCount(2);
+  await page.getByRole('button', { name: `Ubah nama ${unique} A` }).click();
+  await input.fill('x');
+  await input.press('Enter');
+  await expect(page.getByText('Judul minimal 3 karakter')).toBeVisible();
+  await input.fill(`${unique} C`);
+  await input.press('Enter');
+  await expect(titles).toHaveText([`${unique} C`, `${unique} B`]);
+
+  await page.getByRole('button', { name: 'Tampilan grid' }).click();
+  await expect(titles).toHaveCount(2);
+  const columns = () => page.getByRole('list', { name: 'Katalog PDF' }).evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+  expect(await columns()).toBe(isMobile ? 2 : 4);
+  if (!isMobile) {
+    await page.getByLabel('Kolom').selectOption('6');
+    expect(await columns()).toBe(6);
+  }
+  await page.reload();
+  expect(await columns()).toBe(isMobile ? 2 : 6);
+
+  // Massal: tanpa PDF tidak bisa terbit, tetapi motornya bisa diganti
+  await page.getByRole('button', { name: 'Pilih semua' }).click();
+  const bar = page.getByRole('region', { name: 'Tindakan massal' });
+  await expect(bar).toContainText('2 dipilih');
+  await bar.getByRole('button', { name: 'Publikasikan' }).click();
+  await bar.getByRole('button', { name: 'Ya, publikasikan 2' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '2 gagal' })).toContainText('Unggah PDF');
+  await bar.getByRole('button', { name: 'Ubah model & varian' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Model motor').selectOption({ label: `${unique} baru` });
+  await dialog.getByLabel('Varian CBS').check();
+  await dialog.getByRole('button', { name: 'Terapkan ke 2 katalog' }).click();
+  await expect(page.getByText('2 katalog diubah motornya')).toBeVisible();
+  await expect(bar).toBeHidden();
+
+  await page.getByLabel('Model motor').selectOption({ label: `${unique} baru` });
+  await page.getByLabel('Varian').selectOption({ label: 'Varian CBS' });
+  await expect(titles).toHaveCount(2);
+  await page.getByLabel('Model motor').selectOption({ label: `${unique} lama` });
+  await expect(page.getByText('Katalog tidak ditemukan')).toBeVisible();
+  await page.getByRole('button', { name: 'Hapus filter' }).click();
+  await expect(titles).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});

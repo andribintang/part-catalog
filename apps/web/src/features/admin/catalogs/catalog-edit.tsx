@@ -14,11 +14,10 @@ import { Cover } from '../../public/catalogs.tsx';
 import { NotFoundPage } from '../../public/pages.tsx';
 import { fieldsOf, formMessage } from '../auth-pages.tsx';
 import { useCurrentUser } from '../layout.tsx';
-import { useAdminModel } from '../motorcycles/queries.ts';
 import { PhotoCard } from '../photo-card.tsx';
 import { can } from '../session.ts';
-import { StatusBadge } from './catalogs.tsx';
 import { useAdminCatalog, useModelOptions, useRefreshCatalogs } from './queries.ts';
+import { StatusBadge, VariantChoices } from './shared.tsx';
 import { VersionSection } from './versions.tsx';
 
 const BackLink = () => (
@@ -26,25 +25,6 @@ const BackLink = () => (
     <ChevronLeft className="size-4" aria-hidden /> Katalog PDF
   </Link>
 );
-
-function VariantChoices({ modelId, selected }: { modelId: string; selected: number[] }) {
-  const { data } = useAdminModel(modelId);
-  if (!data?.variants.length) return null;
-  return (
-    <fieldset>
-      <legend className="text-sm font-medium">Varian yang tercakup</legend>
-      <p className="mb-2 text-sm text-muted">Kosongkan bila berlaku untuk semua varian.</p>
-      <div className="grid gap-x-4 sm:grid-cols-2">
-        {data.variants.map((v) => (
-          <label key={v.id} className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" name="variantIds" value={v.id} defaultChecked={selected.includes(v.id)} className="size-5 accent-brand-600" />
-            {v.name}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 function CatalogForm({ catalog, canEdit, onSaved }: { catalog?: AdminCatalogDetail; canEdit: boolean; onSaved: (c: AdminCatalogDetail) => void }) {
   const refresh = useRefreshCatalogs();

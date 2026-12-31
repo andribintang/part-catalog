@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
-import { type Permission, catalogSchema, partsFromPageSchema, versionLabelSchema } from '@pkh/shared';
+import { type BulkResult, type Permission, catalogBulkSchema, catalogSchema, partsFromPageSchema, versionLabelSchema } from '@pkh/shared';
 import type { Request } from 'express';
 import { QueryTypes, type Transaction } from 'sequelize';
 import { sequelize } from '../../database/connection.ts';
@@ -81,15 +81,15 @@ export const createCatalog = (req: Request) =>
     return row.id;
   });
 
-export const updateCatalog = (req: Request, id: number) =>
+export const updateCatalog = (req: Request, id: number, input: unknown = req.body) =>
   sequelize.transaction(async (transaction) => {
     const row = await findEditable(req, id, transaction);
     const before = catalogSchema.parse({ ...row.get(), variantIds: await variantIdsOf(id, transaction) });
-    const after = catalogSchema.parse({ ...before, ...req.body });
+    const after = catalogSchema.parse({ ...before, ...(input as object) });
     await assertModel(after.modelId, transaction);
-    const { variantIds, ...input } = after;
-    await row.update(input, { transaction });
-    await saveVariants(id, input.modelId, variantIds, transaction);
+    const { variantIds, ...columns } = after;
+    await row.update(columns, { transaction });
+    await saveVariants(id, columns.modelId, variantIds, transaction);
     await logActivity(req, { action: 'catalog.updated', entityType: 'catalog', entityId: id, before, after }, transaction);
   });
 
@@ -148,6 +148,32 @@ export const unpublishCatalog = (req: Request, id: number) =>
     await row.update({ status: 'draft' }, { transaction });
     await logActivity(req, { action: 'catalog.unpublished', entityType: 'catalog', entityId: id }, transaction);
   });
+
+/** Tiap katalog disimpan sendiri-sendiri dengan aturan yang sama seperti tombolnya, jadi satu yang gagal tidak membatalkan yang lain. */
+export async function bulkCatalogs(req: Request): Promise<BulkResult> {
+  const { action, ids, ...motor } = catalogBulkSchema.parse(req.body);
+  if (!has(req, action === 'assign' ? 'catalogs.update' : 'catalogs.publish')) {
+    throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses untuk tindakan ini');
+  }
+  const run = {
+    publish: (id: number) => publishCatalog(req, id),
+    unpublish: (id: number) => unpublishCatalog(req, id),
+    assign: (id: number) => updateCatalog(req, id, motor),
+  }[action];
+  const unique = [...new Set(ids)];
+  const titles = new Map((await Catalog.findAll({ where: { id: unique }, attributes: ['id', 'title'] })).map((c) => [c.id, c.title]));
+  const result: BulkResult = { done: 0, failed: [] };
+  for (const id of unique) {
+    try {
+      await run(id);
+      result.done++;
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      result.failed.push({ id, title: titles.get(id) ?? `Katalog ${id}`, message: error.message });
+    }
+  }
+  return result;
+}
 
 /** Memindahkan file unggahan ke tempat tetap dan mengantrekan pemrosesannya. */
 export async function addVersion(req: Request, catalogId: number, file: Express.Multer.File) {

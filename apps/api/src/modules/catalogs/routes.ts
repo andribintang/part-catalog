@@ -76,6 +76,9 @@ export const catalogAdminRoutes = Router()
   .post('/', create, async (req, res) => {
     res.status(201).json({ data: await queries.getAdminCatalog(await service.createCatalog(req)) });
   })
+  .post('/bulk', view, async (req, res) => {
+    res.json({ data: await service.bulkCatalogs(req) });
+  })
   .get('/:id', view, async (req, res) => {
     res.json({ data: await queries.getAdminCatalog(idOf(req)) });
   })

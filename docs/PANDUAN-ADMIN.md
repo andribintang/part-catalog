@@ -43,6 +43,9 @@ Setelah itu, aplikasi mencocokkan sendiri Part Number di halaman katalog dengan 
 2. **Unggah PDF**. File besar diproses dulu; Anda boleh meninggalkan halaman ini.
 3. Pilih **Pratinjau** dan periksa beberapa halaman, lalu **Publikasikan**.
 
+- **Mengatur daftar.** Pilih tampilan daftar atau grid; jumlah kolom grid bisa diatur dan pilihan Anda diingat di perangkat itu. Saring menurut model, varian, dan status, atau urutkan menurut waktu ditambah, nama, dan jumlah dilihat.
+- **Mengubah nama** cukup dari daftar: tekan ikon pensil, ketik, lalu Enter. Esc membatalkan. Alamat katalog di situs tidak ikut berubah.
+- **Mengubah banyak katalog sekaligus.** Centang katalognya, lalu pilih **Publikasikan**, **Batalkan publikasi**, atau **Ubah model & varian**. Katalog yang tidak bisa diproses disebutkan beserta alasannya, sedangkan yang lain tetap diproses.
 - **Gambar sampul (opsional).** Unggah gambar di halaman katalog itu untuk dipakai sebagai thumbnail, sebaiknya mendatar 16:9. Tanpa gambar, yang tampil adalah halaman pertama PDF. **Hapus gambar** mengembalikannya ke halaman pertama PDF.
 - **Periksa awal daftar part.** Halaman petunjuk di depan katalog memuat contoh nomor milik motor lain. Aplikasi mengenali awal daftar part ("KELOMPOK MESIN") dan mengabaikan halaman sebelumnya. Bila angkanya salah, atau tertulis halaman 1 padahal ada halaman petunjuk, pilih **Ubah awal daftar part**.
 - **PDF hasil scan** tidak memiliki teks, sehingga nomor di dalamnya tidak bisa dicari. Pilih **Jalankan OCR** di halaman katalog itu. Prosesnya bisa lama, dan hasilnya bisa salah membaca angka.
@@ -53,7 +56,7 @@ Setelah itu, aplikasi mencocokkan sendiri Part Number di halaman katalog dengan 
 
 Harga tidak diisi di sini, melainkan lewat **Daftar harga**. Di menu ini Anda bisa menambah foto, kategori, kecocokan motor, dan **Digantikan oleh Part Number** bila nomornya sudah berganti. Part yang tidak dijual lagi sebaiknya dinonaktifkan, bukan dihapus.
 
-**Discontinue.** Label ini berasal dari kolom status di file harga, dan ikut berubah saat daftar harga dipublikasikan. Bila file bulan berikutnya tidak memiliki kolom status, label terakhir tetap dipakai. Pilih saringan Status **Discontinue** untuk melihat semuanya.
+**Discontinue.** Label ini berasal dari kolom status di file harga, dan ikut berubah saat daftar harga dipublikasikan. Bila file bulan berikutnya tidak memiliki kolom status, label terakhir tetap dipakai. Pilih saringan Status **Discontinue** untuk melihat semuanya, atau **Sembunyikan discontinue** untuk menyisihkannya.
 
 **Nomor pengganti.** Pada part Discontinue, file harga resmi kadang menulis nomor penggantinya di kolom nama. Bila nomor itu terdaftar, pengunjung otomatis diarahkan ke sana. Bila keliru, isi **Digantikan oleh Part Number** pada part itu; isian Anda yang dipakai.
 
