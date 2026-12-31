@@ -103,6 +103,55 @@ it('gambar sampul menggantikan halaman pertama PDF, dan kembali semula saat diha
   expect(existsSync(fileOf(last))).toBe(false);
 });
 
+describe('daftar admin', () => {
+  const list = async (agent: Agent, query: object = {}) => (await agent.get(ADMIN).query(query).expect(200)).body.data.map((c: { title: string }) => c.title);
+  const variant = (id: number, name: string) => MotorcycleVariant.create({ modelId: id, name, variantCode: null, yearStart: null, yearEnd: null, isActive: true });
+
+  it('bisa disaring menurut varian dan diurutkan', async () => {
+    const agent = await as('catalog_admin');
+    const [a, b] = [await variant(modelId, 'A'), await variant(modelId, 'B')];
+    const first = await add(agent, { title: 'Buku C', variantIds: [a.id] });
+    await add(agent, { title: 'Buku A', variantIds: [b.id] });
+    await add(agent, { title: 'Buku B' });
+    await sequelize.query("INSERT INTO analytics_daily (day, metric, catalog_id, total) VALUES ('2025-01-01', 'catalog', ?, 2), ('2025-01-02', 'catalog', ?, 3)", { replacements: [first.id, first.id] });
+    expect(await list(agent)).toEqual(['Buku B', 'Buku A', 'Buku C']);
+    expect(await list(agent, { sort: 'oldest' })).toEqual(['Buku C', 'Buku A', 'Buku B']);
+    expect(await list(agent, { sort: 'title' })).toEqual(['Buku A', 'Buku B', 'Buku C']);
+    expect(await list(agent, { sort: '-title' })).toEqual(['Buku C', 'Buku B', 'Buku A']);
+    expect((await list(agent, { sort: '-views' }))[0]).toBe('Buku C');
+    expect((await detail(agent, first.id)).views).toBe(5);
+    expect(await list(agent, { variant: a.id })).toEqual(['Buku B', 'Buku C']);
+    expect((await agent.get(ADMIN).query({ sort: 'k.id' })).status).toBe(422);
+  });
+
+  it('tindakan massal memproses yang bisa dan menyebutkan yang gagal', async () => {
+    const agent = await as('catalog_admin');
+    const ready = await published(agent);
+    const { id: empty } = await add(agent, { title: 'Tanpa PDF' });
+    const bulk = async (body: object, who = agent) => who.post(`${ADMIN}/bulk`).send(body);
+    expect((await bulk({ action: 'unpublish', ids: [ready, ready] })).body.data).toEqual({ done: 1, failed: [] });
+    expect((await detail(agent, ready)).status).toBe('draft');
+    const { data } = (await bulk({ action: 'publish', ids: [empty, ready, 999_999] })).body;
+    expect(data).toMatchObject({ done: 1, failed: [{ id: empty, title: 'Tanpa PDF' }, { id: 999_999 }] });
+    expect([(await detail(agent, ready)).status, (await detail(agent, empty)).status]).toEqual(['published', 'draft']);
+
+    const other = await MotorcycleModel.create({ categoryId: 1, name: 'Lain', slug: 'lain', modelCode: null, engineCc: null, yearStart: null, yearEnd: null, isActive: true });
+    const v = await variant(other.id, 'X');
+    expect((await bulk({ action: 'assign', ids: [ready, empty], modelId, variantIds: [v.id] })).body.data).toMatchObject({ done: 0, failed: [{ id: ready }, { id: empty }] });
+    expect((await bulk({ action: 'assign', ids: [ready, empty], modelId: other.id, variantIds: [v.id] })).body.data.done).toBe(2);
+    expect(await detail(agent, ready)).toMatchObject({ title: 'Katalog Uji', status: 'published', model: { name: 'Lain' }, variants: [{ name: 'X' }] });
+
+    // Editor hanya boleh mengubah draft, dan tidak boleh mempublikasikan.
+    const editor = await as('editor');
+    expect((await bulk({ action: 'unpublish', ids: [ready] }, editor)).status).toBe(403);
+    expect((await bulk({ action: 'assign', ids: [ready, empty], modelId }, editor)).body.data).toMatchObject({ done: 1, failed: [{ id: ready }] });
+    expect((await bulk({ action: 'assign', ids: [empty], modelId }, await as('viewer'))).status).toBe(403);
+    expect((await bulk({ action: 'publish', ids: [] })).status).toBe(422);
+    expect((await bulk({ action: 'hapus', ids: [ready] })).status).toBe(422);
+    expect((await client().post(`${ADMIN}/bulk`).send({ action: 'publish', ids: [ready] })).status).toBe(401);
+  });
+});
+
 it('file yang berulang kali mematikan worker tidak dicoba selamanya', async () => {
   const agent = await as('catalog_admin');
   const { id } = await add(agent);

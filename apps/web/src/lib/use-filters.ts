@@ -3,16 +3,21 @@ import { useSearchParams } from 'react-router';
 /** Filter dan nomor halaman disimpan di URL, jadi tidak hilang saat kembali dari halaman detail. */
 export function useFilters() {
   const [params, setParams] = useSearchParams();
-  const change = (key: string, value: string) =>
+  const update = (changes: Record<string, string>) => {
+    const paging = 'page' in changes;
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (key !== 'page') next.delete('page');
-        if (value) next.set(key, value);
-        else next.delete(key);
+        if (!paging) next.delete('page');
+        for (const [key, value] of Object.entries(changes)) {
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
         return next;
       },
-      { replace: key !== 'page', preventScrollReset: key !== 'page' },
+      { replace: !paging, preventScrollReset: !paging },
     );
-  return { params, query: params.toString(), get: (key: string) => params.get(key) ?? '', change };
+  };
+  const change = (key: string, value: string) => update({ [key]: value });
+  return { params, query: params.toString(), get: (key: string) => params.get(key) ?? '', change, update };
 }

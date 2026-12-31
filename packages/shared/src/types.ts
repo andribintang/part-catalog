@@ -188,7 +188,15 @@ export type AdminCatalog = CatalogSummary & {
   status: 'draft' | 'published' | 'archived';
   versionLabel: string | null;
   processStatus: CatalogVersion['processStatus'] | null;
+  /** Berapa kali dibuka pengunjung sejak awal. */
+  views: number;
+  createdAt: string;
 };
+/** Hasil tindakan massal; yang gagal tidak menghentikan yang lain. */
+export interface BulkResult {
+  done: number;
+  failed: { id: number; title: string; message: string }[];
+}
 export type AdminCatalogDetail = AdminCatalog & {
   allowDownload: boolean;
   versions: CatalogVersion[];

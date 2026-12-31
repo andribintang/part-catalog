@@ -98,6 +98,13 @@ test('istilah Indonesia dan label Discontinue', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Publikasikan harga' }).click();
   await page.getByRole('button', { name: 'Batalkan publikasi' }).waitFor();
 
+  await page.goto(`/admin/part?q=UJI-S${code}`);
+  await expect(page.getByRole('link', { name: new RegExp(number) }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Sembunyikan discontinue' }).click();
+  await expect(page.getByText('Part tidak ditemukan')).toBeVisible();
+  await page.getByRole('button', { name: 'Tampilkan discontinue' }).click();
+  await expect(page.getByRole('link', { name: new RegExp(number) }).first()).toBeVisible();
+
   await page.goto('/admin/part/istilah');
   await page.getByRole('button', { name: 'Tambah istilah' }).click();
   await page.getByLabel('Istilah yang diketik pelanggan').fill(term);

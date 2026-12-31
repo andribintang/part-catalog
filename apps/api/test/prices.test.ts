@@ -155,6 +155,9 @@ describe('impor', () => {
     expect((await rowsOf(agent, first.batch.id)).find((r) => r.status === 'warning')!.message).toContain('Entah');
     expect(await Promise.all(['A01', 'A02', 'A03', 'A04'].map((n) => statusOf(`UJI000${n}`)))).toEqual([false, true, false, false]);
     expect((await agent.get('/api/v1/admin/parts?status=discontinued')).body.data).toHaveLength(1);
+    const numbers = async (query: string) => (await agent.get(`/api/v1/admin/parts?${query}`)).body.data.map((p: { partNumber: string }) => p.partNumber.slice(-3));
+    expect(await numbers('hideDiscontinued=1&sort=-het')).toEqual(['A04', 'A03', 'A01']);
+    expect(await numbers('sort=-number')).toEqual(['A04', 'A03', 'A02', 'A01']);
     expect((await client().get('/api/v1/prices?period=2025-01&q=a02')).body.data[0].isDiscontinued).toBe(true);
 
     // Tanpa kolom status: harga berubah, statusnya tetap.
